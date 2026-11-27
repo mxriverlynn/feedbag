@@ -170,6 +170,19 @@ try {
   for (const fr of page.frames().filter((x) => x.url().includes("/form.html"))) { await fr.click("#cancel").catch(() => {}); }
   await sleep(500);
   log("double-click (expect one form)", formsFromRapidClicks);
+  // A capture Chrome refuses: another tab is in front, on a host Feedbag has no permission for, so Chrome rejects
+  // capturing it. The pick for the tab behind it must show the failure and start no comment.
+  const other = await browser.newPage();
+  await other.goto("http://localhost:5173/other");
+  await other.bringToFront();
+  await sleep(300);
+  await page.mouse.click(h1.x, h1.y);
+  await sleep(2500);
+  const formAfterFailure = page.frames().some((fr) => fr.url().includes("/form.html"));
+  await other.close();
+  await page.bringToFront();
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  log("capture refused (expect no form and an unchanged draft)", { formOpened: formAfterFailure, draft: await draftCount(), before: draftBefore });
   const draftAfter = await draftCount();
   await storagePage.close();
   await page.bringToFront();

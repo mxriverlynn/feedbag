@@ -34,10 +34,11 @@ extension from the command line, so Chrome for Testing is the closest automated 
   - a double-clicked Send saving twice, and a double-clicked element opening two forms
   - the popup not showing "Not paired" or "No Feedbag service running", and a stray "null" in it
   - embedded frames impossible to pick
-  - a pick hanging forever in a window the system treats as hidden
-- **Not run:** a forced capture failure. Chrome only refuses a capture when Feedbag has no right to the tab, and every
-  way to reach that through real input also stops the pick before it asks for a capture. The failure branch shows
-  "Couldn't capture the screenshot. Pick the element again." and starts no comment.
+  - a pick hanging forever in a window the system treats as hidden (the same fix made the refused-capture row
+    reachable)
+- **A refused capture:** passed. With a tab on a host Feedbag has no permission for in front, a pick on the tab behind
+  it was refused by Chrome. The page showed "Couldn't capture the screenshot. Pick the element again.", no form opened,
+  and the draft did not change.
 
 The table below stays as the checklist for a person repeating the run by hand in branded Chrome.
 

@@ -167,8 +167,8 @@ current stable version), headless and in a visible window:
    including Claude Code finding and changing the commented button. It is automated in
    [`spike/browser-run/`](../spike/browser-run/README.md).
 
-Still open: a forced capture failure could not be reached through real input. Re-run `spike/browser-run/` if Chrome
-changes its Local Network Access rules.
+Every row of the run-through passes, including a capture Chrome refuses. Re-run `spike/browser-run/` if Chrome changes
+its Local Network Access rules.
 
 Verified during the build:
 
