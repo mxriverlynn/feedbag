@@ -624,8 +624,8 @@ project folder an AI agent trusts, and a page the extension runs inside.
 | --- | --- | --- | --- | --- |
 | R1 | Chrome does not exempt the extension from Local Network Access, or withdraws the exemption later | The direct connection fails; spec D10, Primary Flow step 1, First-time pairing, and the port rows need re-planning | U0 checks 1 to 3 before anything else; on failure, `system-architect` re-plans around native messaging (spec T1) | `system-architect` |
 | R2 | A fixed manifest key does not keep the unpacked ID stable | Every request is rejected after the extension moves folders | U0 check 3 | `software-architect` |
-| R3 | The CVE-2025-66414 fixed version rests on one source (SEC-14) | The pinned SDK could still be vulnerable | At U3, read the advisory in the GitHub advisory database before choosing the exact pin | `adversarial-security-analyst` |
-| R4 | `claude mcp add --scope local` syntax or MCP tool naming has changed | The printed setup line fails | At U3, run the printed line against the installed `claude` CLI and correct the startup text before U5 | `software-architect` |
+| R3 | The CVE-2025-66414 fixed version rests on one source (SEC-14) | The pinned SDK could still be vulnerable | At U3, read the advisory in the GitHub advisory database before choosing the exact pin. Done: pinned at 1.32.2, which carries every published advisory fix | `adversarial-security-analyst` |
+| R4 | `claude mcp add --scope local` syntax or MCP tool naming has changed | The printed setup line fails | At U3, run the printed line against the installed `claude` CLI and correct the startup text before U5. Done: `claude mcp add [options] <name> <command> [args...]` with `-s, --scope local` matches the printed line | `software-architect` |
 | R5 | A large send outlives the service worker's 30 s limit | Large sends fail even below the cap | U0 check 5; if it fails, lower `MAX_BODY_BYTES` to the size that passed | `software-architect` |
 | R6 | A replace races a resolve from the agent | The agent's note could describe the earlier revision | The replace re-checks for `resolution.json` just before its rename and replies 409 if present; the remaining window is milliseconds and accepted | `software-architect` |
 | R7 | On Windows, POSIX modes do not protect the settings folder | Another local account could read the key if `%APPDATA%` ACLs are loosened | Windows relies on the per-user `%APPDATA%` default; the mode check is skipped there | `adversarial-security-analyst` |
@@ -723,7 +723,9 @@ justify revisiting it.
     including spec D10, Primary Flow step 1, the second-service row, First-time pairing, the port and "Chrome blocked"
     rows, and the "Chrome blocked" error.
   - **Blocks implementation:** Yes. U1 to U5 assume the direct connection.
-  - **U0 results:** not yet run.
+  - **U0 results:** not yet run. The spike extension, listener, and checklist are built in `spike/`, and the fixed
+    manifest key gives the extension id `ohmlmlnefbockljlmajpbjjiekpfcgbb`. Running it needs a person at current stable
+    Chrome.
 
 Spec OI-2, OI-3, and OI-4 are closed by this plan: they are pinned in [Saved feedback on disk](#saved-feedback-on-disk),
 [Mutual proof between extension and service](#mutual-proof-between-extension-and-service),
