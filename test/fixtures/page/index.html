@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Feedbag fixture page</title>
+  <style>
+    body { font: 16px system-ui, sans-serif; margin: 40px; }
+    .btn-primary { background: #2456d3; color: #fff; border: 0; padding: 12px 20px; font-size: 14px; font-weight: 600; border-radius: 6px; }
+    .menu { position: relative; display: inline-block; margin-left: 24px; }
+    .menu ul { display: none; position: absolute; top: 100%; left: 0; margin: 0; padding: 8px; list-style: none; background: #fff; border: 1px solid #ccc; }
+    .menu:hover ul { display: block; }
+    .tall { height: 2400px; background: linear-gradient(#f4f4f4, #ddd); margin-top: 40px; padding: 16px; }
+    .overlay-wrap { position: relative; display: inline-block; margin-top: 24px; }
+    .overlay-wrap .shield { position: absolute; inset: 0; }
+  </style>
+</head>
+<body>
+  <h1>Checkout</h1>
+  <form id="checkout-form" action="/submitted" onsubmit="alert('The page received the click: picking should have stopped this.'); return false;">
+    <input type="hidden" name="csrf" value="9f8e7d-secret">
+    <label>Password <input type="password" name="pw" value="hunter2"></label>
+    <button class="btn-primary" type="submit">Place order</button>
+    <a href="https://example.com/away" id="away-link">Terms and conditions</a>
+  </form>
+  <div class="menu">Account ▾<ul><li>Profile</li><li>Sign out</li></ul></div>
+  <div class="overlay-wrap"><span>Text under an invisible layer</span><div class="shield"></div></div>
+  <p>Hidden text: <span>Pay​now‮ (contains a zero-width space and a bidi control)</span></p>
+  <iframe src="https://example.com/" width="400" height="120" title="Embedded frame from another site"></iframe>
+  <div class="tall">An element taller than the window</div>
+  <script>
+    // Simulates a hostile page script trying to reach Feedbag's UI.
+    document.addEventListener("click", (e) => console.log("page saw click on", e.target.tagName));
+  </script>
+</body>
+</html>

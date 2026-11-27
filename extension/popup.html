@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Feedbag</title>
+  <style>
+    body { width: 380px; margin: 0; padding: 12px; font: 13px system-ui, sans-serif; color: #222; }
+    h1 { font-size: 15px; margin: 0 0 8px; }
+    .error { background: #fdecef; color: #8a0019; padding: 8px; border-radius: 4px; margin-bottom: 8px; display: flex; gap: 8px; }
+    .error span { flex: 1; }
+    .toast { background: #e8f6ec; color: #145c2a; padding: 8px; border-radius: 4px; margin-bottom: 8px; }
+    .row { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+    .project { color: #555; margin-bottom: 8px; }
+    .page { font-weight: 600; margin: 10px 0 4px; word-break: break-all; }
+    .comment { display: grid; grid-template-columns: 22px 64px 1fr; gap: 6px; align-items: start; margin-bottom: 6px; }
+    .num { background: #e5007a; color: #fff; border-radius: 50%; width: 20px; height: 20px; text-align: center; line-height: 20px; font-size: 11px; }
+    .thumb { width: 64px; cursor: zoom-in; border: 1px solid #ddd; }
+    .full { width: 100%; border: 1px solid #ddd; cursor: zoom-out; margin-bottom: 6px; }
+    .actions button { font-size: 12px; }
+    .footer { display: flex; justify-content: space-between; margin-top: 10px; }
+    button { font: inherit; padding: 4px 10px; }
+    textarea { width: 100%; box-sizing: border-box; font: inherit; }
+    input { flex: 1; font: inherit; padding: 4px; }
+  </style>
+</head>
+<body>
+  <h1>Feedbag</h1>
+  <div id="app">Loading…</div>
+  <script src="popup.js" type="module"></script>
+</body>
+</html>

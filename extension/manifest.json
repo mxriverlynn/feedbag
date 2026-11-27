@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Feedbag",
+  "version": "0.1.0",
+  "description": "Point at elements, comment on them, and send the feedback to your coding agent.",
+  "permissions": ["activeTab", "scripting", "storage", "unlimitedStorage"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_popup": "popup.html", "default_title": "Feedbag" },
+  "commands": {
+    "toggle-picking": {
+      "suggested_key": { "default": "Alt+Shift+F" },
+      "description": "Turn Feedbag picking on or off"
+    }
+  },
+  "web_accessible_resources": [{ "resources": ["form.html"], "matches": ["<all_urls>"], "use_dynamic_url": true }],
+  "externally_connectable": { "ids": [], "matches": [] },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAi/xVK3mWUTkhYJB5Cx+zhNiTrft0Pm8MaXYikDNVdmqJNq3VwS5yD/woO30GMV2sgg7tLh0f9Ofov4qM+BrfoXn5k1GC8C9yz+gdoCaD7ONieOGgnwwCVvAbMVKOc4vFkg6/eDl3gZs7mjL2SgdePRLwxHMQ4nzkN95uS/bPKGrBL6hKGj4H/Z+zKITagIJ9BF0z4ZSrIyg0dkf32d/H+XJivsllBpnso3rgwIQ9mzgdsh+EMnekZMru1AH+UmEdy/15SZuyng6tz2wpCxxNuQlWTW+FAysKUBc/AisPmzuFVkkT04i9ba9e8vsh0TGOGYxadFNmhM/+EhfKlcRLrQIDAQAB"
+}
