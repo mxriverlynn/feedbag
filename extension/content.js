@@ -24,6 +24,7 @@
   let picking = false;
   let target = null;
   let pointerTarget = null;
+  let pointer = null;
   const childTrail = [];
   let form = null;
 
@@ -51,6 +52,7 @@
 
   function onMove(e) {
     if (!picking || !e.isTrusted || form) return;
+    pointer = { x: e.clientX, y: e.clientY };
     const el = document.elementFromPoint(e.clientX, e.clientY);
     if (!el || isOurs(el) || el === pointerTarget) return;
     if (target && target.contains(el) && pointerTarget && target !== pointerTarget) return; // the selection holds until the pointer leaves it
@@ -84,10 +86,18 @@
       drawTarget();
     } else if (e.key === "ArrowDown" && target) {
       swallow(e);
-      const down = childTrail.pop() ?? target.firstElementChild;
+      const down = childTrail.pop() ?? beneath(target);
       if (down) target = down;
       drawTarget();
     }
+  }
+
+  // The next element under the pointer, so a target covered by an invisible layer can still be reached.
+  function beneath(el) {
+    if (!pointer) return el.firstElementChild;
+    const stack = document.elementsFromPoint(pointer.x, pointer.y).filter((x) => !isOurs(x));
+    const i = stack.indexOf(el);
+    return (i >= 0 ? stack[i + 1] : null) ?? el.firstElementChild;
   }
 
   function details(el) {
@@ -171,6 +181,13 @@
     if (picking) return;
     picking = true;
     show();
+    // Started from the shortcut without moving the pointer: begin from whatever the page shows as hovered, so an
+    // open hover menu can be picked.
+    const hovered = [...document.querySelectorAll(":hover")].at(-1);
+    if (hovered && hovered !== document.documentElement && hovered !== document.body) {
+      target = pointerTarget = hovered;
+      drawTarget();
+    }
     addEventListener("mousemove", onMove, true);
     for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "auxclick", "dblclick", "contextmenu"]) addEventListener(type, swallow, true);
     addEventListener("click", onClick, true);
