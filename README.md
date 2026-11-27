@@ -7,18 +7,11 @@ Feedbag is three small programs. A Chrome extension lets you pick elements and c
 start in your project saves each batch as files. Agent tools let Claude Code list, read, and resolve those batches.
 Everything stays on your computer.
 
-> **Status:** built, tested, and run end to end in Chrome for Testing 158, including Claude Code changing the commented
-> element. See [project status](docs/feedbag.md#project-status-and-open-verifications).
+## Setup for using Feedbag
 
-## Requirements
+You need Node 22 or later, Google Chrome, and Claude Code or another agent that can run a local MCP server.
 
-- Node 22 or later
-- Google Chrome
-- Claude Code, or another agent that can run a local MCP server
-
-## Install
-
-1. Install the command:
+1. Install the `feedbag` command from this repository:
 
    ```sh
    npm ci --ignore-scripts
@@ -27,35 +20,22 @@ Everything stays on your computer.
 
 2. Load the extension. Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and pick the
    `extension/` folder.
+3. In your project folder, run `feedbag start`. The first time, it prints a pairing code and a `claude mcp add` line.
+4. Paste the pairing code into the Feedbag popup in Chrome.
+5. Run the printed `claude mcp add --scope local feedbag -- feedbag mcp <your project>` line once in that project.
+6. Open your app, open the popup, choose **Start picking** (or press Alt+Shift+F), click an element, and type what
+   should change. Then click **Send** in the popup.
+7. Ask Claude Code: "Check Feedbag for pending feedback."
 
-## Quick start
+## Setup for development
 
-1. In your project folder, run `feedbag start`. The first time, it prints a pairing code and a `claude mcp add` line.
-2. Paste the pairing code into the Feedbag popup in Chrome.
-3. Run the printed `claude mcp add --scope local feedbag -- feedbag mcp <your project>` line once in that project.
-4. Open your app, open the popup, choose **Start picking** (or press Alt+Shift+F), click an element, and type what
-   should change.
-5. Click **Send** in the popup.
-6. Ask Claude Code: "Check Feedbag for pending feedback."
+1. Install dependencies with `npm ci --ignore-scripts`.
+2. Run the tests with `npm test`.
+3. Load `extension/` unpacked in Chrome, as above, to try the extension. There is no build step: Chrome loads the
+   extension straight from `extension/`, and Node runs `service/` directly.
 
-## Commands
+## Architecture decisions
 
-```
-feedbag start                  Serve the current folder on 127.0.0.1:47821 until Ctrl-C
-feedbag code                   Print the pairing code
-feedbag new-code               Replace the pairing code; the extension is unpaired until it is re-entered
-feedbag mcp <project-dir>      Agent tools over stdio (launched by the coding agent, not the developer)
-```
-
-## Development
-
-Run the tests with `npm test`. There is no build step: the extension loads unpacked from `extension/`, and Node runs
-`service/` directly.
-
-## Documentation
-
-- [How Feedbag works](docs/feedbag.md)
-- [Feature specification](docs/features/browser-visual-feedback/feature-specification.md) and
-  [implementation plan](docs/features/browser-visual-feedback/feature-implementation-plan.md)
-- [Architecture decisions](docs/adr/)
-- [Coding standards](docs/coding-standards/)
+- [Plain JavaScript in One Package, with One Shared Protocol Module](docs/adr/repo-plain-javascript-one-package.md)
+- [Loopback HTTP with Mutual Proofs Between the Extension and the Service](docs/adr/transport-loopback-http-mutual-proofs.md)
+- [The Feedback Folder Is the Only Contract Between the Service and the Agent Tools](docs/adr/storage-feedback-folder-contract.md)
