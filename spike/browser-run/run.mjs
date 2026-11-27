@@ -12,6 +12,13 @@ import { StdioClientTransport } from "../../node_modules/@modelcontextprotocol/s
 const [chromePath, repo] = process.argv.slice(2);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (k, v) => console.log(`${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`);
+// The regression rows are assertions: each prints PASS or FAIL, and any FAIL makes the run exit nonzero.
+const failures = [];
+const check = (name, ok, detail) => {
+  console.log(`${ok ? "PASS" : "FAIL"} ${name}${detail === undefined ? "" : ` ${JSON.stringify(detail)}`}`);
+  if (!ok) failures.push(name);
+};
+const pink = ([r, g, b]) => r > 200 && g < 40 && b > 90 && b < 160;
 
 const project = realpathSync(mkdtempSync(join(tmpdir(), "shop-frontend-")));
 const config = mkdtempSync(join(tmpdir(), "feedbag-config-"));
@@ -80,7 +87,7 @@ try {
     }
     return null;
   })();
-  log("comment form frame opened", Boolean(formFrame));
+  check("a click on an element opens the comment form", Boolean(formFrame));
   await formFrame.waitForSelector("textarea");
   await formFrame.type("textarea", "Make this button's text larger.");
   await formFrame.click("#save");
@@ -169,7 +176,7 @@ try {
   const formsFromRapidClicks = page.frames().filter((fr) => fr.url().includes("/form.html")).length;
   for (const fr of page.frames().filter((x) => x.url().includes("/form.html"))) { await fr.click("#cancel").catch(() => {}); }
   await sleep(500);
-  log("double-click (expect one form)", formsFromRapidClicks);
+  check("a double-clicked element opens one form", formsFromRapidClicks === 1, formsFromRapidClicks);
   // A capture Chrome refuses: another tab is in front, on a host Feedbag has no permission for, so Chrome rejects
   // capturing it. The pick for the tab behind it must show the failure and start no comment.
   const other = await browser.newPage();
@@ -182,7 +189,8 @@ try {
   await other.close();
   await page.bringToFront();
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
-  log("capture refused (expect no form and an unchanged draft)", { formOpened: formAfterFailure, draft: await draftCount(), before: draftBefore });
+  const draftAfterRefusal = await draftCount();
+  check("a refused capture opens no form and leaves the draft unchanged", !formAfterFailure && draftAfterRefusal === draftBefore, { formOpened: formAfterFailure, draftBefore, draftAfterRefusal });
   const draftAfter = await draftCount();
   await storagePage.close();
   await page.bringToFront();
@@ -199,7 +207,7 @@ try {
 
   // Inspect what landed on disk.
   const batches = readdirSync(join(project, ".feedbag/batches"));
-  log("batches on disk", batches);
+  check("a double-clicked Send saves one batch", batches.length === 1, batches);
   const folder = join(project, ".feedbag/batches", batches[0]);
   const batch = JSON.parse(readFileSync(join(folder, "batch.json"), "utf8"));
   log("files", readdirSync(folder).sort());
@@ -211,7 +219,7 @@ try {
   const all = batch.pages.flatMap((p) => p.comments);
   const by = (t) => all.find((c) => c.comment === t);
   log("invisible layer pick (expect span text)", { tag: by("Under the layer.").page_content.tag, text: by("Under the layer.").page_content.text });
-  log("embedded frame pick", { tag: by("The embedded frame.").page_content.tag, embedded_frame: by("The embedded frame.").page_content.embedded_frame });
+  check("an embedded frame is picked as a whole", by("The embedded frame.")?.page_content.embedded_frame === true, by("The embedded frame.")?.page_content.tag);
   log("hover menu pick", { tag: by("The sign out item.").page_content.tag, text: by("The sign out item.").page_content.text });
   log("tall block pick", { extends_past_window: by("The tall block.").extends_past_window, box: by("The tall block.").element_box });
   for (const scale of [0.5, 1.75]) {
@@ -225,7 +233,7 @@ try {
       return Array.from(cx.getImageData(b.x - 1, b.y + Math.floor(b.height / 2), 1, 1).data.slice(0, 3));
     }, shotB64, c.element_box);
     await probePage.close();
-    log(`density ${scale}`, { page_dpr: c.viewport.device_pixel_ratio, image_scale: imageScale, box_matches_rect: c.element_box.x === Math.round(zoomBoxes[scale].x * imageScale), outline_pixel: edge });
+    check(`the outline lands on the element at page density ${scale}`, c.element_box.x === Math.round(zoomBoxes[scale].x * imageScale) && pink(edge), { image_scale: imageScale, outline_pixel: edge });
   }
 
   // Is the outline drawn on the button? Sample the pixel just left of the element box.
@@ -238,7 +246,7 @@ try {
     return { leftEdge: at(b.x - 1, b.y + Math.floor(b.height / 2)), inside: at(b.x + 4, b.y + Math.floor(b.height / 2)) };
   }, shot, first.element_box);
   await probe.close();
-  log("outline pixel just outside the box (expect ~[229,0,122])", px.leftEdge);
+  check("the outline lands on the element at the default density", pink(px.leftEdge), px.leftEdge);
   log("pixel inside the box (expect the button's blue, ~[36,86,211])", px.inside);
 
   // The agent side, through the real feedbag mcp command.
@@ -256,7 +264,8 @@ try {
   spawn("node", [join(repo, "service/cli.js"), "new-code"], { env: { ...process.env, XDG_CONFIG_HOME: config } });
   await sleep(800);
   popup = await openPopup(page);
-  log("popup after new-code", (await popupText(popup)).split("\n").slice(0, 2).join(" | "));
+  const afterNewCode = await popupText(popup);
+  check('a replaced code shows "Not paired"', afterNewCode.startsWith("Not paired.") && !afterNewCode.includes("null"), afterNewCode.split("\n")[0]);
   await popup.close().catch(() => {});
 
   // A Chrome internal page.
@@ -277,8 +286,10 @@ try {
   service.kill("SIGINT");
   await sleep(500);
   popup = await openPopup(page);
-  log("popup with no service", (await popupText(popup)).split("\n").slice(0, 2).join(" | "));
+  const noService = await popupText(popup);
+  check('no service shows "No Feedbag service running"', noService.startsWith("No Feedbag service running.") && !noService.includes("null"), noService.split("\n")[0]);
 } catch (e) {
+  failures.push("the run crashed");
   log("E2E ERROR", e.stack);
   log("service output", serviceOut);
 } finally {
@@ -286,4 +297,6 @@ try {
   site.close();
   service.kill("SIGINT");
   console.log("project:", project);
+  if (failures.length) console.log(`\n${failures.length} check(s) failed: ${failures.join("; ")}`);
+  process.exitCode = failures.length ? 1 : 0;
 }

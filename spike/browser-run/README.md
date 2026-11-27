@@ -4,8 +4,16 @@ These throwaway drivers run Feedbag in Chrome for Testing, the automation build 
 runs the U0 connection checks. `run.mjs` runs the extension, service, and agent tools end to end on the fixture page,
 covering the browser rows of the [manual run-through](../../docs/features/browser-visual-feedback/manual-run-through.md).
 
-They are not part of `npm test`. The plan defers browser automation, and these exist to verify the Chrome-only
-behavior once and to re-check it when Chrome changes.
+They are not part of `npm test`. The plan defers browser automation, and `test-engineer` settled at U4 that these stay
+hand-run. `run.mjs` prints `PASS` or `FAIL` for its ten regression rows and exits nonzero if any fails.
+
+Run it on three occasions:
+
+- Before a release.
+- When Chrome's stable version changes.
+- After any change to `extension/*.js`.
+
+It needs Chrome for Testing, fixed ports 5173 and 47821, and, for `HEADED=1`, a visible window that takes focus.
 
 ## Run it
 

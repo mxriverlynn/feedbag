@@ -40,7 +40,10 @@ extension from the command line, so Chrome for Testing is the closest automated 
   it was refused by Chrome. The page showed "Couldn't capture the screenshot. Pick the element again.", no form opened,
   and the draft did not change.
 
-The table below stays as the checklist for a person repeating the run by hand in branded Chrome.
+The table below stays as the checklist for a person repeating the run by hand in branded Chrome. The driver does not
+reach these rows, so they need a person even when the driver passes: the page-console `fetch`, a second service, a port
+taken by another program, an unwritable `.feedbag/` folder, "Chrome blocks the connection", a second monitor, and
+judging the screenshot and close-up by eye.
 
 ## Set up
 

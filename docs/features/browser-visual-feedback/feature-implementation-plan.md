@@ -659,6 +659,12 @@ justify revisiting it.
 - **Why deferred:** Evidence test. No picker or draft regression has shipped yet.
 - **Reopen when:** A picker or draft regression ships twice.
 - **Source:** R1, ARCH YAGNI-2.
+- **Decision at U4 (`test-engineer`, 2026-11-27):** the trigger has not fired. The hand-run browser run found six
+  Chrome-only bugs before anything shipped, so it stays as `spike/browser-run/`, run by hand rather than in `npm test`.
+  Its ten regression rows are assertions, and the run exits nonzero if any fails. Run it before a release, when
+  Chrome's stable version changes, and after any change to `extension/*.js`. If the trigger fires, add
+  `"test:browser": "node spike/browser-run/run.mjs"` to `package.json`, keep `puppeteer-core` out of runtime
+  dependencies, and never gate `npm test` on it.
 
 ### A command to reprint the setup instructions
 
@@ -748,8 +754,9 @@ Spec OI-2, OI-3, and OI-4 are closed by this plan: they are pinned in [Saved fee
 - **`system-architect`:** dispatch when any of U0 checks 1 to 3 fails; needs the U0 results, spec T1 (native messaging
   fallback), spec D10, and this plan's [Mutual proof between extension and service](#mutual-proof-between-extension-and-service)
   section, to re-plan the connection and where the service runs.
-- **`test-engineer`:** dispatch at the start of U4; needs this plan's Testing Strategy, the spec's Edge Cases table, and
-  the fixture page, to settle the browser test approach and the manual run-through checklist.
+- **`test-engineer`:** dispatched at U4 and settled the browser test approach (see Deferred (YAGNI), Browser-automation
+  tests): a hand-run browser check with assertions, and the manual run-through kept for branded Chrome and the rows the
+  driver does not reach.
 
 ## Sources and Plan Records
 
