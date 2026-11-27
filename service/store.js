@@ -1,5 +1,5 @@
 // The on-disk feedback format. Shared by the service (writer of batches) and the agent tools (writer of resolutions).
-import { mkdir, writeFile, access, rename, readdir, readFile, unlink, link, lstat, rm } from "node:fs/promises";
+import { mkdir, writeFile, access, rename, readdir, readFile, unlink, link, lstat, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 
@@ -8,6 +8,8 @@ const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
 const BATCH_ID = /^[0-9]{8}-[0-9]{6}-[a-z2-7]{4}$/;
 const IMAGE_FILE = /^[0-9]+-(screenshot|closeup)-r[0-9]+\.png$/;
 const RESOLUTION_TEMP = /^res-[0-9a-f]{16}\.json$/;
+// The agent tools may be staging a resolution while the service starts, so only stale ones are cleaned up.
+const STALE_RESOLUTION_MS = 60_000;
 
 export async function initStore(projectDir) {
   const root = join(projectDir, ".feedbag");
@@ -52,7 +54,10 @@ async function confinementProblem(projectDir) {
 async function cleanUp(projectDir) {
   const root = join(projectDir, ".feedbag");
   for (const name of await readdir(join(root, ".tmp"))) {
-    if (BATCH_ID.test(name) || RESOLUTION_TEMP.test(name)) await rm(join(root, ".tmp", name), { recursive: true, force: true });
+    const path = join(root, ".tmp", name);
+    if (BATCH_ID.test(name) || (RESOLUTION_TEMP.test(name) && Date.now() - (await stat(path)).mtimeMs > STALE_RESOLUTION_MS)) {
+      await rm(path, { recursive: true, force: true });
+    }
   }
   for (const id of await batchIds(projectDir)) {
     const folder = batchFolder(projectDir, id);
@@ -143,7 +148,7 @@ export async function resolveBatch(projectDir, id, note, now) {
     const first = await readJson(join(batchFolder(projectDir, id), "resolution.json"));
     return { error: "already_resolved", resolved_at: first.resolved_at };
   } finally {
-    await unlink(temp);
+    await rm(temp, { force: true });
   }
 }
 

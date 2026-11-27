@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readFile, readdir, stat, writeFile, mkdir, symlink, access } from "node:fs/promises";
+import { readFile, readdir, stat, writeFile, mkdir, symlink, access, utimes } from "node:fs/promises";
 import { join } from "node:path";
 import { initStore, saveDraft, listPending, getBatch, resolveBatch } from "../service/store.js";
 import { validateSendBody, draftDigest } from "../extension/lib/protocol.js";
@@ -180,6 +180,8 @@ describe("startup cleanup", () => {
     const folder = join(root, "batches", batch);
     await mkdir(join(root, ".tmp", "20261127-150000-abcd"));
     await writeFile(join(root, ".tmp", "res-0123456789abcdef.json"), "{}");
+    const anHourAgo = new Date(Date.now() - 3600_000);
+    await utimes(join(root, ".tmp", "res-0123456789abcdef.json"), anHourAgo, anHourAgo);
     await mkdir(join(root, "batches", "20261127-150500-wxyz"));
     await writeFile(join(folder, "1-screenshot-r2.png"), "partial");
     await writeFile(join(folder, "batch.json.tmp"), "partial");
@@ -190,6 +192,17 @@ describe("startup cleanup", () => {
     assert.deepEqual(await readdir(join(root, ".tmp")), []);
     assert.deepEqual((await readdir(join(root, "batches"))), [batch]);
     assert.deepEqual((await readdir(folder)).sort(), ["1-closeup-r1.png", "1-screenshot-r1.png", "batch.json", "notes.txt"]);
+  });
+});
+
+describe("startup cleanup during a resolve", () => {
+  it("leaves a resolution the agent tools are writing right now", async () => {
+    const dir = await tempProject();
+    await initStore(dir);
+    const staging = join(dir, ".feedbag/.tmp", "res-fedcba9876543210.json");
+    await writeFile(staging, "{}");
+    await initStore(dir);
+    await access(staging);
   });
 });
 
