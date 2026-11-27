@@ -159,7 +159,7 @@ Everything else is fixed.
 
 All of the work units U0 to U5 in the [implementation plan](features/browser-visual-feedback/feature-implementation-plan.md)
 are built, with 104 Node tests passing. Both browser verifications ran on 2026-11-27 in Chrome for Testing 158 (the
-current stable version), headless:
+current stable version), headless and in a visible window:
 
 1. **The U0 Chrome connection spike** ([`spike/README.md`](../spike/README.md)) passed. Chrome lets the extension reach
    `127.0.0.1` with no prompt, sends the expected `Origin`, and keeps the extension id stable.
@@ -167,8 +167,8 @@ current stable version), headless:
    including Claude Code finding and changing the commented button. It is automated in
    [`spike/browser-run/`](../spike/browser-run/README.md).
 
-Still open: the run has not been repeated in branded Chrome with a visible window, and 50% or 175% page zoom and a
-forced capture failure were not exercised. Re-run `spike/browser-run/` if Chrome changes its Local Network Access rules.
+Still open: a forced capture failure could not be reached through real input. Re-run `spike/browser-run/` if Chrome
+changes its Local Network Access rules.
 
 Verified during the build:
 

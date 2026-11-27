@@ -14,4 +14,7 @@ behavior once and to re-check it when Chrome changes.
 3. From the repository root, with port 47821 free, run
    `node spike/browser-run/run.mjs "<Chrome for Testing path>" "$PWD"`. Use `u0.mjs` the same way for the U0 checks.
 
+Set `HEADED=1` to run in a visible window. That brings Chrome for Testing to the front, because macOS stops animation
+frames in a window it treats as hidden.
+
 Each line of output names a check and what it saw.

@@ -24,9 +24,14 @@ const fixture = readFileSync(join(repo, "test/fixtures/page/index.html"));
 const site = http.createServer((req, res) => { res.writeHead(200, { "Content-Type": "text/html" }); res.end(fixture); }).listen(5173, "127.0.0.1");
 
 const browser = await puppeteer.launch({
-  executablePath: chromePath, headless: "new", userDataDir: mkdtempSync(join(tmpdir(), "e2e-profile-")),
-  enableExtensions: [join(repo, "extension")], defaultViewport: { width: 1280, height: 800, deviceScaleFactor: 2 },
+  executablePath: chromePath, headless: process.env.HEADED ? false : "new", userDataDir: mkdtempSync(join(tmpdir(), "e2e-profile-")),
+  enableExtensions: [join(repo, "extension")],
+  // A visible window the OS thinks is covered stops running animation frames, which a person's front window never does.
+  args: ["--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling"], defaultViewport: { width: 1280, height: 800, deviceScaleFactor: 2 },
 });
+
+// In a visible run, the window must really be in front: macOS stops animation frames in a window it considers hidden.
+if (process.env.HEADED) spawn("osascript", ["-e", 'tell application "Google Chrome for Testing" to activate']);
 
 async function openPopup(page) {
   const [ext] = (await browser.extensions()).values();
@@ -59,6 +64,7 @@ try {
   await popup.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent === "Start picking").click());
   await sleep(500);
   await popup.close().catch(() => {});
+  await page.bringToFront();
   const box = await page.$eval("button.btn-primary", (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await sleep(150);
@@ -113,7 +119,7 @@ try {
 
   // More picks: an invisible layer (press Down), the embedded frame, a hover-only menu item, and a tall element.
   async function pickAt(x, y, text, keys = []) {
-    await sleep(1200); await page.mouse.move(x, y, { steps: 12 }); await sleep(150);
+    await page.bringToFront(); await sleep(1200); await page.mouse.move(x, y, { steps: 12 }); await sleep(150);
     for (const k of keys) { await page.keyboard.press(k); await sleep(80); }
     await page.mouse.click(x, y);
     let f = null;
@@ -137,12 +143,38 @@ try {
   await sleep(1000);
   log("form opened by a synthetic click (expect false)", page.frames().some((fr) => fr.url().includes("/form.html")));
 
-  // A different pixel density: pick the button again at 1x and check the box maps one to one.
-  await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await sleep(300);
-  const box1 = await page.$eval("button.btn-primary", (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y }; });
-  await pickAt(box1.x + 10, box1.y + 10, "Button again at 1x.");
+  // Page zoom changes the page's pixel density; check 0.5 (50%) and 1.75 (175%) map the outline one to one.
+  const zoomBoxes = {};
+  for (const scale of [0.5, 1.75]) {
+    await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: scale });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await sleep(300);
+    const r = await page.$eval("button.btn-primary", (el) => { const b = el.getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width }; });
+    zoomBoxes[scale] = r;
+    await pickAt(r.x + 10, r.y + 10, `Button at density ${scale}.`);
+  }
+
+  // A double-click on one element.
+  const [extForCount] = (await browser.extensions()).values();
+  const storagePage = await browser.newPage();
+  await storagePage.goto(`chrome-extension://${extForCount.id}/form.html#count`);
+  const draftCount = () => storagePage.evaluate(async () => (await chrome.storage.local.get("draft")).draft?.comments.length ?? 0);
+  await page.bringToFront();
+  const draftBefore = await draftCount();
+  const h1 = await page.$eval("h1", (el) => { const b = el.getBoundingClientRect(); return { x: b.x + 5, y: b.y + 5 }; });
+  await page.mouse.move(h1.x, h1.y, { steps: 3 });
+  // A double-click must make one pick, not two forms.
+  for (let i = 0; i < 4; i++) { await page.mouse.click(h1.x, h1.y); await sleep(30); }
+  await sleep(1500);
+  const formsFromRapidClicks = page.frames().filter((fr) => fr.url().includes("/form.html")).length;
+  for (const fr of page.frames().filter((x) => x.url().includes("/form.html"))) { await fr.click("#cancel").catch(() => {}); }
+  await sleep(500);
+  log("double-click (expect one form)", formsFromRapidClicks);
+  const draftAfter = await draftCount();
+  await storagePage.close();
+  await page.bringToFront();
+  log("draft unchanged by the double-click (cancelled)", { draftBefore, draftAfter });
+  await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 2 });
 
   // Send from the popup.
   popup = await openPopup(page);
@@ -169,7 +201,19 @@ try {
   log("embedded frame pick", { tag: by("The embedded frame.").page_content.tag, embedded_frame: by("The embedded frame.").page_content.embedded_frame });
   log("hover menu pick", { tag: by("The sign out item.").page_content.tag, text: by("The sign out item.").page_content.text });
   log("tall block pick", { extends_past_window: by("The tall block.").extends_past_window, box: by("The tall block.").element_box });
-  log("1x pick box vs page rect (expect equal x and y)", { box: by("Button again at 1x.").element_box, rect: { x: Math.round(box1.x), y: Math.round(box1.y) } });
+  for (const scale of [0.5, 1.75]) {
+    const c = by(`Button at density ${scale}.`);
+    const imageScale = c.page_content.screenshot.width / c.viewport.width;
+    const shotB64 = readFileSync(join(folder, c.page_content.screenshot.file)).toString("base64");
+    const probePage = await browser.newPage();
+    const edge = await probePage.evaluate(async (b64, b) => {
+      const img = new Image(); img.src = `data:image/png;base64,${b64}`; await img.decode();
+      const cv = new OffscreenCanvas(img.width, img.height); const cx = cv.getContext("2d"); cx.drawImage(img, 0, 0);
+      return Array.from(cx.getImageData(b.x - 1, b.y + Math.floor(b.height / 2), 1, 1).data.slice(0, 3));
+    }, shotB64, c.element_box);
+    await probePage.close();
+    log(`density ${scale}`, { page_dpr: c.viewport.device_pixel_ratio, image_scale: imageScale, box_matches_rect: c.element_box.x === Math.round(zoomBoxes[scale].x * imageScale), outline_pixel: edge });
+  }
 
   // Is the outline drawn on the button? Sample the pixel just left of the element box.
   const shot = readFileSync(join(folder, "1-screenshot-r1.png")).toString("base64");
@@ -212,6 +256,7 @@ try {
   await internalPopup.evaluate(() => [...document.querySelectorAll("button")].find((x) => x.textContent === "Start picking").click());
   await internalPopup.waitForFunction(() => document.body.innerText.includes("can't run"), { timeout: 5000 }).catch(() => {});
   log("popup on a Chrome page", (await internalPopup.evaluate(() => document.body.innerText)).split("\n").find((l) => l.includes("can't run")) ?? "no message");
+  await internalPopup.evaluate(() => [...document.querySelectorAll("button")].find((x) => x.textContent === "Dismiss")?.click());
   await internalPopup.close().catch(() => {});
   await internal.close();
 

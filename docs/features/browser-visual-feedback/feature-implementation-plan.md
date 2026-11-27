@@ -559,8 +559,8 @@ U0 checks, each recorded pass or fail with the Chrome version:
       ([D-13](artifacts/implementation-decision-log.md#d-13-service-only-draft-digest)).
 - [x] A killed service leaves no visible partial batch, and the next start cleans it up
       ([D-15](artifacts/implementation-decision-log.md#d-15-write-rules-and-feedback-folder-confinement)).
-- [x] Every Edge Cases row in the spec has a passing test or a checked line in the manual run-through, except
-      50% and 175% zoom and a forced capture failure, which the run-through records as not run.
+- [x] Every Edge Cases row in the spec has a passing test or a checked line in the manual run-through, except a
+      forced capture failure, which cannot be reached through real input and which the run-through records as not run.
 - [x] Nothing in `## Deferred (YAGNI)` was built, or its `Reopen when:` trigger fired and is recorded.
 
 ## Testing Strategy

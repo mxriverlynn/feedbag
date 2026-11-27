@@ -28,6 +28,8 @@
   let pointer = null;
   const childTrail = [];
   let form = null;
+  // True from a click until its capture returns, so a double-click makes one pick, not two forms.
+  let capturing = false;
   let catcher = null;
 
   const isOurs = (el) => el === host;
@@ -174,9 +176,16 @@
   }
 
   async function pick(el) {
+    if (capturing) return;
+    capturing = true;
     const info = details(el);
     host.style.display = "none";
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    // Two animation frames let the page repaint without Feedbag's overlay before the capture. A window the system
+    // treats as hidden may not run frames at all, so the wait is capped rather than allowed to hang the pick.
+    await Promise.race([
+      new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+      new Promise((r) => setTimeout(r, 150)),
+    ]);
     let reply;
     try {
       reply = await chrome.runtime.sendMessage({ type: "feedbag/pick", ...info });
@@ -184,6 +193,7 @@
       reply = { ok: false };
     }
     show();
+    capturing = false;
     if (!reply?.ok) return notice(reply?.error === "sending" ? "Wait for the send to finish, then pick again." : "Couldn't capture the screenshot. Pick the element again.");
     openForm(reply.token, info.rect);
   }
