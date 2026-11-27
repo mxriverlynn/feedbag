@@ -7,9 +7,8 @@ Feedbag is three small programs. A Chrome extension lets you pick elements and c
 start in your project saves each batch as files. Agent tools let Claude Code list, read, and resolve those batches.
 Everything stays on your computer.
 
-> **Status:** built and tested in Node. Before relying on it, run the [Chrome connection spike](spike/README.md) and the
-> [manual run-through](docs/features/browser-visual-feedback/manual-run-through.md). The direct connection from the
-> extension to the service depends on a Chrome behavior that has not been checked yet.
+> **Status:** built, tested, and run end to end in Chrome for Testing 158, including Claude Code changing the commented
+> element. See [project status](docs/feedbag.md#project-status-and-open-verifications).
 
 ## Requirements
 

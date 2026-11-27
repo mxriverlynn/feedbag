@@ -132,6 +132,18 @@ try {
   await sleep(200);
   await pickAt(300, 400, "The tall block.");
 
+  // A page script faking a click must not make a pick.
+  await page.evaluate(() => document.querySelector("h1").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+  await sleep(1000);
+  log("form opened by a synthetic click (expect false)", page.frames().some((fr) => fr.url().includes("/form.html")));
+
+  // A different pixel density: pick the button again at 1x and check the box maps one to one.
+  await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await sleep(300);
+  const box1 = await page.$eval("button.btn-primary", (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y }; });
+  await pickAt(box1.x + 10, box1.y + 10, "Button again at 1x.");
+
   // Send from the popup.
   popup = await openPopup(page);
   const before = await popupText(popup);
@@ -157,6 +169,7 @@ try {
   log("embedded frame pick", { tag: by("The embedded frame.").page_content.tag, embedded_frame: by("The embedded frame.").page_content.embedded_frame });
   log("hover menu pick", { tag: by("The sign out item.").page_content.tag, text: by("The sign out item.").page_content.text });
   log("tall block pick", { extends_past_window: by("The tall block.").extends_past_window, box: by("The tall block.").element_box });
+  log("1x pick box vs page rect (expect equal x and y)", { box: by("Button again at 1x.").element_box, rect: { x: Math.round(box1.x), y: Math.round(box1.y) } });
 
   // Is the outline drawn on the button? Sample the pixel just left of the element box.
   const shot = readFileSync(join(folder, "1-screenshot-r1.png")).toString("base64");
@@ -188,6 +201,19 @@ try {
   popup = await openPopup(page);
   log("popup after new-code", (await popupText(popup)).split("\n").slice(0, 2).join(" | "));
   await popup.close().catch(() => {});
+
+  // A Chrome internal page.
+  const internal = await browser.newPage();
+  await internal.goto("chrome://version");
+  const [extForInternal] = (await browser.extensions()).values();
+  await internal.triggerExtensionAction(extForInternal);
+  const internalPopup = await (await browser.waitForTarget((t) => t.url().endsWith("/popup.html"))).asPage();
+  await internalPopup.waitForFunction(() => [...document.querySelectorAll("button")].some((x) => x.textContent === "Start picking"));
+  await internalPopup.evaluate(() => [...document.querySelectorAll("button")].find((x) => x.textContent === "Start picking").click());
+  await internalPopup.waitForFunction(() => document.body.innerText.includes("can't run"), { timeout: 5000 }).catch(() => {});
+  log("popup on a Chrome page", (await internalPopup.evaluate(() => document.body.innerText)).split("\n").find((l) => l.includes("can't run")) ?? "no message");
+  await internalPopup.close().catch(() => {});
+  await internal.close();
 
   // No service running.
   service.kill("SIGINT");

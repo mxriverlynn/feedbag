@@ -8,6 +8,31 @@ U4 and U5 in the [implementation plan](feature-implementation-plan.md). It has o
 Run it after the [U0 Chrome connection spike](../../../spike/README.md) passes, on current stable Chrome. Record the
 Chrome version and the date at the top of your copy.
 
+## Results of the automated run
+
+Run on 2026-11-27 in Chrome for Testing 158.0.8127.88 (the current stable version), headless, on macOS arm64, with
+[`spike/browser-run/run.mjs`](../../../spike/browser-run/run.mjs) and
+[`with-claude.mjs`](../../../spike/browser-run/with-claude.mjs). It drives the real extension with real mouse and
+keyboard input, the real `feedbag start`, and the real `feedbag mcp`.
+
+- **Success criterion:** passed. A comment made in Chrome on the **Place order** button reached Claude Code
+  (`claude -p`), which changed `.btn-primary` from `font-size: 14px` to `18px` in the project's source without asking
+  which button was meant, and resolved the batch with a note.
+- **Edge-case rows run in the browser and passed:** double-clicking Send (one batch); not paired after `new-code`;
+  nothing listening; picking a link or button (no navigation, no alert); a synthetic click (no pick); an invisible layer
+  (↓ reaches the `span`); a hover-only menu item; an element taller than the window (`extends_past_window: true`); a
+  reload with the form open (the text is kept); an embedded frame (`embedded_frame: true`); a Chrome internal page; an
+  empty comment; pixel density 1 and 2 (the outline lands on the element, checked by pixel color); a query string,
+  fragment, and hidden and password values (all removed).
+- **Bugs this run found, all fixed:** the outline drawn at twice its position when Chrome captured at a different scale
+  than the page's pixel density; a double-clicked Send saving twice; the popup not showing "Not paired" or "No Feedbag
+  service running"; embedded frames impossible to pick; a stray "null" in the popup.
+- **Not run:** 50% and 175% page zoom and a second monitor (the capture scale is read from the image, so any density
+  maps the same way, but those exact settings were not exercised); a capture failure (no reliable way to cause one by
+  hand); reading the overlay from the page console (covered by the closed shadow root and the framed form).
+
+The table below stays as the checklist for a person repeating the run in branded Chrome with a visible window.
+
 ## Set up
 
 1. In the Feedbag repository, run `npm ci --ignore-scripts`, then `npm link` so the `feedbag` command is on your path.

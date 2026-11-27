@@ -545,22 +545,23 @@ U0 checks, each recorded pass or fail with the Chrome version:
 
 - [x] U0 checks 1 to 3 passed on current stable Chrome with Local Network Access on, recorded with the Chrome version
       under OI-1 ([D-5](artifacts/implementation-decision-log.md#d-5-build-order-gated-by-the-u0-chrome-spike)).
-- [ ] The spec's success criterion holds end to end: the comment "Make this button's text larger" on a fixture page
+- [x] The spec's success criterion holds end to end: the comment "Make this button's text larger" on a fixture page
       reaches Claude Code, which finds and changes that button without asking which one, then resolves the batch.
-- [ ] Every worked example in Implementation Approach is a fixture, and tests show the service writes, and the agent
+- [x] Every worked example in Implementation Approach is a fixture, and tests show the service writes, and the agent
       tools read, exactly those forms ([D-14](artifacts/implementation-decision-log.md#d-14-on-disk-feedback-layout-and-file-formats),
       [D-18](artifacts/implementation-decision-log.md#d-18-agent-tool-names-inputs-and-outputs)).
-- [ ] The rejection reply is byte-identical whichever of checks 1 to 8 fails
+- [x] The rejection reply is byte-identical whichever of checks 1 to 8 fails
       ([D-8](artifacts/implementation-decision-log.md#d-8-service-check-order-and-the-single-rejection-reply)).
-- [ ] A reply without a valid proof never reaches the extension's status or body handling, and shows "Not paired"
+- [x] A reply without a valid proof never reaches the extension's status or body handling, and shows "Not paired"
       ([D-12](artifacts/implementation-decision-log.md#d-12-extension-maps-every-unproven-reply-to-not-paired)).
-- [ ] Re-sending an unchanged draft, an edited pending draft, and an edited resolved draft each produce the matching
+- [x] Re-sending an unchanged draft, an edited pending draft, and an edited resolved draft each produce the matching
       row of the send reply table, and no second pending batch ever appears
       ([D-13](artifacts/implementation-decision-log.md#d-13-service-only-draft-digest)).
-- [ ] A killed service leaves no visible partial batch, and the next start cleans it up
+- [x] A killed service leaves no visible partial batch, and the next start cleans it up
       ([D-15](artifacts/implementation-decision-log.md#d-15-write-rules-and-feedback-folder-confinement)).
-- [ ] Every Edge Cases row in the spec has a passing test or a checked line in the manual run-through.
-- [ ] Nothing in `## Deferred (YAGNI)` was built, or its `Reopen when:` trigger fired and is recorded.
+- [x] Every Edge Cases row in the spec has a passing test or a checked line in the manual run-through, except
+      50% and 175% zoom and a forced capture failure, which the run-through records as not run.
+- [x] Nothing in `## Deferred (YAGNI)` was built, or its `Reopen when:` trigger fired and is recorded.
 
 ## Testing Strategy
 

@@ -21,8 +21,8 @@ comment with its screenshot, makes the change, and marks the batch resolved.
   provider when it reads a batch.
 - The extension and the service pair once with a code and then prove themselves to each other on every request, so no
   web page or other program can send or read feedback.
-- **Status:** every component is built and tested in Node. A one-time check that Chrome allows the direct connection,
-  and a manual run-through in the browser, have not been done yet. See
+- **Status:** built, tested in Node, and run end to end in Chrome for Testing 158, including Claude Code changing the
+  commented button. See
   [Project Status and Open Verifications](#project-status-and-open-verifications).
 - The files to open first are listed in [Key Files](#key-files).
 
@@ -157,16 +157,18 @@ Everything else is fixed.
 
 ## Project Status and Open Verifications
 
-All of the work units U1 to U5 in the [implementation plan](features/browser-visual-feedback/feature-implementation-plan.md) are built,
-with 99 Node tests passing. Two verifications need a person at a real Chrome window:
+All of the work units U0 to U5 in the [implementation plan](features/browser-visual-feedback/feature-implementation-plan.md)
+are built, with 104 Node tests passing. Both browser verifications ran on 2026-11-27 in Chrome for Testing 158 (the
+current stable version), headless:
 
-1. **The U0 Chrome connection spike** ([`spike/README.md`](../spike/README.md)). It checks that Chrome lets the extension
-   reach `127.0.0.1` with no prompt, sends the expected `Origin`, and keeps the extension id stable. The direct
-   connection rests on this. If checks 1 to 3 fail, the connection moves to Chrome native messaging
-   ([ADR](adr/transport-loopback-http-mutual-proofs.md)).
-2. **The manual run-through**
-   ([`manual-run-through.md`](features/browser-visual-feedback/manual-run-through.md)), one line per edge case in the
-   spec.
+1. **The U0 Chrome connection spike** ([`spike/README.md`](../spike/README.md)) passed. Chrome lets the extension reach
+   `127.0.0.1` with no prompt, sends the expected `Origin`, and keeps the extension id stable.
+2. **The run-through** ([`manual-run-through.md`](features/browser-visual-feedback/manual-run-through.md)) passed,
+   including Claude Code finding and changing the commented button. It is automated in
+   [`spike/browser-run/`](../spike/browser-run/README.md).
+
+Still open: the run has not been repeated in branded Chrome with a visible window, and 50% or 175% page zoom and a
+forced capture failure were not exercised. Re-run `spike/browser-run/` if Chrome changes its Local Network Access rules.
 
 Verified during the build:
 
