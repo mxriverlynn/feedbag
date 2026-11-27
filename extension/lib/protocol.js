@@ -1,5 +1,12 @@
 // Shared by the extension and the service. Uses only APIs present in both Chrome and Node 22+.
 
+export const PORT = 47821;
+export const HOST = "127.0.0.1:47821";
+export const EXTENSION_ID = "ohmlmlnefbockljlmajpbjjiekpfcgbb";
+export const CLOCK_SKEW_MS = 30000;
+export const NONCE_TTL_MS = 60000;
+export const NONCE_CACHE_MAX = 10000;
+
 const CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
 export function normalizeCode(input) {
@@ -57,11 +64,15 @@ export async function signRequest(code, fields) {
   return `v1.${fields.ts}.${fields.nonce}.${await macOf(code, requestInput(fields))}`;
 }
 
-export async function verifyRequest(code, header, { method, path, bodyHash }) {
+export function parseAuth(header) {
   const match = AUTH_GRAMMAR.exec(header ?? "");
-  if (!match) return null;
-  const [, tsText, nonce, mac] = match;
-  const ts = Number(tsText);
+  return match ? { ts: Number(match[1]), nonce: match[2], mac: match[3] } : null;
+}
+
+export async function verifyRequest(code, header, { method, path, bodyHash }) {
+  const auth = parseAuth(header);
+  if (!auth) return null;
+  const { ts, nonce, mac } = auth;
   const ok = await macMatches(code, mac, requestInput({ method, path, bodyHash, ts, nonce }));
   return ok ? { ts, nonce } : null;
 }
