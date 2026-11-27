@@ -1,6 +1,6 @@
 // The extension's service worker. It alone talks to the feedback service, writes the draft, and holds the key.
 // The content script may only report picks; the comment form is an extension page reached by single-use token.
-import { CAPS, cleanPageText, cleanElementFields, pageAddress } from "./lib/protocol.js";
+import { cleanElementFields, cleanAddress } from "./lib/protocol.js";
 import { screenshotBox, closeupBox } from "./lib/geometry.js";
 import { loadDraft, nextNumber, addComment, editComment, removeComment, discardDraft, recoverAfterRestart } from "./lib/draft.js";
 import { pair, projectStatus, sendDraft } from "./lib/client.js";
@@ -80,7 +80,7 @@ async function capturePick(tab, pick) {
       tabId: tab.id,
       rect: pick.rect,
       created_at: new Date().toISOString(),
-      url: cleanPageText(pageAddress(pick.url), CAPS.url),
+      url: cleanAddress(pick.url),
       viewport: { width: pick.viewport.width, height: pick.viewport.height, device_pixel_ratio: dpr },
       element_box,
       extends_past_window: extends_past_window || pick.extends_past_window,

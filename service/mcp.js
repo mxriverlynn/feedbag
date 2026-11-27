@@ -2,7 +2,7 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { ListToolsRequestSchema, CallToolRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { CAPS, cleanPageText, cleanElementFields } from "../extension/lib/protocol.js";
+import { CAPS, cleanPageText, cleanElementFields, cleanAddress } from "../extension/lib/protocol.js";
 import { listPending, getBatch, resolveBatch } from "./store.js";
 
 const TOOLS = [
@@ -58,7 +58,7 @@ async function getBatchResult(projectDir, id) {
   if (!batch) return noSuchBatch(projectDir, id);
   // The agent tools are the last gate: anything can edit the files, so page content is cleaned again on the way out.
   for (const page of batch.pages) {
-    page.page_content.url = cleanPageText(page.page_content.url, CAPS.url);
+    page.page_content.url = cleanAddress(page.page_content.url);
     for (const c of page.comments) Object.assign(c.page_content, cleanElementFields(c.page_content));
   }
   return ok(`${batch.notice}\n\n${JSON.stringify(batch, null, 2)}`);

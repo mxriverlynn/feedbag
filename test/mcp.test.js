@@ -78,6 +78,16 @@ describe("agent tools", () => {
     assert.equal(output.pages[0].comments[0].page_content.text, "Place order");
   });
 
+  it("drops a query string or user info from the page address again when reading", async () => {
+    const { client, dir, a } = await project();
+    const file = join(dir, ".feedbag/batches", a, "batch.json");
+    const batch = JSON.parse(await readFile(file, "utf8"));
+    batch.pages[0].page_content.url = "http://admin:pw@localhost:5173/checkout?reset=s3cr3t#x";
+    await writeFile(file, JSON.stringify(batch));
+    const output = JSON.parse(text(await call(client, "get_batch", { batch: a })).split("\n").slice(2).join("\n"));
+    assert.equal(output.pages[0].page_content.url, "http://localhost:5173/checkout");
+  });
+
   it("names the pending batches when asked for one that does not exist", async () => {
     const { client, b, a } = await project();
     const result = await call(client, "get_batch", { batch: "../../.claude" });

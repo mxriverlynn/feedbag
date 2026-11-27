@@ -109,6 +109,16 @@ export function pageAddress(href) {
   return `${u.protocol}//${u.host}${u.pathname}`;
 }
 
+// The address rule plus cleaning, applied wherever a page address is stored or handed to the agent.
+// An address that cannot be parsed is dropped rather than passed through.
+export function cleanAddress(href) {
+  try {
+    return cleanPageText(pageAddress(href), CAPS.url);
+  } catch {
+    return "";
+  }
+}
+
 export function redactHtml(html) {
   return html.replace(/<input\b[^>]*>/gi, (tag) => {
     if (!/\btype\s*=\s*["']?(hidden|password)\b/i.test(tag)) return tag;
@@ -139,15 +149,14 @@ function cleanComment(c, previousNumber) {
     && ["x", "y", "width", "height"].every((k) => isNumber(c.element_box?.[k]))
     && typeof c.extends_past_window === "boolean" && typeof e?.embedded_frame === "boolean"
     && ["selector", "tag", "text", "html_excerpt"].every((k) => isString(e?.[k])) && typeof e.styles === "object" && e.styles !== null;
-  let url;
-  try { url = shapeOk && pageAddress(c.url); } catch { url = null; }
-  if (!shapeOk || !url) return { message: `Comment ${n} is missing page details.` };
+  const url = shapeOk && cleanAddress(c.url);
+  if (!url) return { message: `Comment ${n} is missing page details.` };
   return {
     comment: {
       number: n,
       comment: c.comment,
       created_at: c.created_at,
-      url: cleanPageText(url, CAPS.url),
+      url,
       viewport: { width: c.viewport.width, height: c.viewport.height, device_pixel_ratio: c.viewport.device_pixel_ratio },
       element_box: { x: c.element_box.x, y: c.element_box.y, width: c.element_box.width, height: c.element_box.height },
       extends_past_window: c.extends_past_window,
