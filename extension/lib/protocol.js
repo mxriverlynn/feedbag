@@ -142,8 +142,6 @@ function cleanComment(c, previousNumber) {
   let url;
   try { url = shapeOk && pageAddress(c.url); } catch { url = null; }
   if (!shapeOk || !url) return { message: `Comment ${n} is missing page details.` };
-  const styles = {};
-  for (const key of STYLE_KEYS) if (isString(e.styles[key])) styles[key] = cleanPageText(e.styles[key], 100);
   return {
     comment: {
       number: n,
@@ -153,17 +151,23 @@ function cleanComment(c, previousNumber) {
       viewport: { width: c.viewport.width, height: c.viewport.height, device_pixel_ratio: c.viewport.device_pixel_ratio },
       element_box: { x: c.element_box.x, y: c.element_box.y, width: c.element_box.width, height: c.element_box.height },
       extends_past_window: c.extends_past_window,
-      element: {
-        selector: cleanPageText(e.selector, CAPS.selector),
-        tag: cleanPageText(e.tag, 50),
-        text: cleanPageText(e.text, CAPS.text),
-        html_excerpt: cleanPageText(redactHtml(e.html_excerpt), CAPS.html_excerpt),
-        styles,
-        embedded_frame: e.embedded_frame,
-      },
+      element: { ...cleanElementFields(e), embedded_frame: e.embedded_frame },
       screenshot_png: c.screenshot_png,
       closeup_png: c.closeup_png,
     },
+  };
+}
+
+// Applied wherever page-derived element details are written or handed to the agent.
+export function cleanElementFields(e) {
+  const styles = {};
+  for (const key of STYLE_KEYS) if (isString(e.styles?.[key])) styles[key] = cleanPageText(e.styles[key], 100);
+  return {
+    selector: cleanPageText(e.selector ?? "", CAPS.selector),
+    tag: cleanPageText(e.tag ?? "", 50),
+    text: cleanPageText(e.text ?? "", CAPS.text),
+    html_excerpt: cleanPageText(redactHtml(e.html_excerpt ?? ""), CAPS.html_excerpt),
+    styles,
   };
 }
 
