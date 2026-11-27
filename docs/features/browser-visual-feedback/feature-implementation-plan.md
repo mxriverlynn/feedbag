@@ -543,7 +543,7 @@ U0 checks, each recorded pass or fail with the Chrome version:
 
 ## Definition of Done
 
-- [ ] U0 checks 1 to 3 passed on current stable Chrome with Local Network Access on, recorded with the Chrome version
+- [x] U0 checks 1 to 3 passed on current stable Chrome with Local Network Access on, recorded with the Chrome version
       under OI-1 ([D-5](artifacts/implementation-decision-log.md#d-5-build-order-gated-by-the-u0-chrome-spike)).
 - [ ] The spec's success criterion holds end to end: the comment "Make this button's text larger" on a fixture page
       reaches Claude Code, which finds and changes that button without asking which one, then resolves the batch.
@@ -722,10 +722,21 @@ justify revisiting it.
     here with the Chrome version. If any of them fails, this plan stops and `system-architect` re-plans the connection,
     including spec D10, Primary Flow step 1, the second-service row, First-time pairing, the port and "Chrome blocked"
     rows, and the "Chrome blocked" error.
-  - **Blocks implementation:** Yes. U1 to U5 assume the direct connection.
-  - **U0 results:** not yet run. The spike extension, listener, and checklist are built in `spike/`, and the fixed
-    manifest key gives the extension id `ohmlmlnefbockljlmajpbjjiekpfcgbb`. Running it needs a person at current stable
-    Chrome.
+  - **Blocks implementation:** No longer. U0 checks 1 to 3 passed (results below).
+  - **U0 results (2026-11-27, Chrome for Testing 158.0.8127.88, the current stable version, headless, macOS arm64):**
+    1. Pass. A service-worker POST to `127.0.0.1:47821` returned 200 with no prompt. Headless Chrome cannot answer a
+       prompt, so a gated request would have failed instead.
+    2. Pass. The listener saw `Origin: chrome-extension://ohmlmlnefbockljlmajpbjjiekpfcgbb`.
+    3. Pass. The same id when the extension was loaded from two different folders.
+    4. Pass. `X-Feedbag-Proof` was readable with no CORS headers.
+    5. Pass. A 50 MB POST took 1.7 seconds.
+    6. Pass. A content-script fetch failed with "Failed to fetch". The request still reached the listener; only the
+       response was blocked, which is why the service's exact `Origin` check matters.
+    7. Connection refused gives `TypeError: Failed to fetch`, the same error a blocked fetch gives, so the "Chrome
+       blocked" message folds into "No Feedbag service running", as `extension/lib/client.js` already does.
+
+    Checks 1 to 3 pass, so OI-1 is resolved and the direct connection stands. Re-run `spike/` in branded Chrome with a
+    visible window if Chrome changes its Local Network Access rules.
 
 Spec OI-2, OI-3, and OI-4 are closed by this plan: they are pinned in [Saved feedback on disk](#saved-feedback-on-disk),
 [Mutual proof between extension and service](#mutual-proof-between-extension-and-service),

@@ -276,7 +276,7 @@ The Chrome glue is checked by the manual run-through. See
 - [Research report](research/browser-visual-feedback-for-coding-agents.md) - The options this design came from
 - [ADR: Plain JavaScript in One Package](adr/repo-plain-javascript-one-package.md) - Stack and shared code
 - [ADR: Loopback HTTP with Mutual Proofs](adr/transport-loopback-http-mutual-proofs.md) - How the extension reaches the
-  service (proposed, pending the Chrome check)
+  service 
 - [ADR: The Feedback Folder Is the Only Service-to-Agent Contract](adr/storage-feedback-folder-contract.md) - How the
   service and the agent tools share work
 

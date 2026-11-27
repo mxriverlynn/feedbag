@@ -3,6 +3,13 @@
 This throwaway spike answers spec OI-1: does current Chrome let the Feedbag extension reach a service on the same
 machine? The implementation plan's work unit U0 gates on it. Checks 1 to 3 must pass for the planned design to stand.
 
+## Results
+
+Run on 2026-11-27 in Chrome for Testing 158.0.8127.88 (the current stable version), headless, on macOS arm64: checks 1
+to 6 pass, and check 7 shows connection refused and a blocked fetch give the same error. The full results are under
+OI-1 in the implementation plan. Re-run this spike in branded Chrome with a visible window if Chrome changes its Local
+Network Access rules.
+
 ## Run it
 
 1. Start the listener: `node spike/server.js`

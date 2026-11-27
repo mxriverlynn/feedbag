@@ -1,10 +1,9 @@
 # Loopback HTTP with Mutual Proofs Between the Extension and the Service
 
-- **Status:** proposed. This becomes accepted when U0 checks 1 to 4 pass on current stable Chrome (see
-  [`spike/README.md`](../../spike/README.md)). The code is built on this decision, but its core assumption about Chrome
-  has not been checked yet.
+- **Status:** accepted. U0 checks 1 to 4 passed on Chrome for Testing 158.0.8127.88, the current stable version, run
+  headless (see the plan's OI-1 results and [`spike/README.md`](../../spike/README.md)).
 - **Date Created:** 2026-11-27 08:41
-- **Last Updated:** 2026-11-27 08:41
+- **Last Updated:** 2026-11-27 10:05
 
 ## Context
 
@@ -108,6 +107,8 @@ itself is never sent. It is the HMAC key, so only signatures travel.
 
 **Neutral:**
 
+- The U0 run showed that a web page's own request to `127.0.0.1` still reaches the port; Chrome only hides the reply.
+  That is the threat the exact `Origin` check and the request MAC exist for.
 - If U0 check 4 shows the response header cannot be read, the proof moves into the response body. The rest of the
   decision stands.
 

@@ -30,7 +30,7 @@ screenshots and comments to a coding agent. See [README.md](README.md) for what 
 - See [Plain JavaScript in One Package](docs/adr/repo-plain-javascript-one-package.md) before adding a build step,
   TypeScript, or a second package.
 - See [Loopback HTTP with Mutual Proofs](docs/adr/transport-loopback-http-mutual-proofs.md) before changing how the
-  extension reaches the service. It is still proposed, pending the U0 spike.
+  extension reaches the service.
 - See [The Feedback Folder Is the Only Service-to-Agent Contract](docs/adr/storage-feedback-folder-contract.md) before
   changing `.feedbag/` or the agent tools.
 
