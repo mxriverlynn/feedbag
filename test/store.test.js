@@ -1,8 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { readFile, readdir, stat, writeFile, mkdir, symlink, access } from "node:fs/promises";
 import { join } from "node:path";
-import { initStore, saveDraft } from "../service/store.js";
+import { initStore, saveDraft, listPending, getBatch, resolveBatch } from "../service/store.js";
 import { validateSendBody, draftDigest } from "../extension/lib/protocol.js";
 import { sendBody, sendComment } from "./helpers/fixtures.js";
 import { tempProject } from "./helpers/tmp.js";
@@ -111,5 +111,106 @@ describe("re-sending a draft the service already saved", () => {
     body.draft.comments[0].comment = "Changed after resolve.";
     assert.deepEqual(await saveDraft(dir, await cleaned(body), NOW), { error: "already_resolved" });
     assert.equal(JSON.parse(await readFile(join(folder, "batch.json"), "utf8")).revision, 1);
+  });
+});
+
+describe("reading and resolving batches", () => {
+  async function twoBatches() {
+    const dir = await tempProject();
+    await initStore(dir);
+    const a = await saveDraft(dir, await cleaned(sendBody({ comments: [sendComment(), sendComment({ number: 2, url: "http://localhost:5173/cart" })] })), NOW);
+    const b = await saveDraft(dir, await cleaned(sendBody({ id: "6a1d3b0f-4c9e-4d2f-8b88-3e5c7a2f9d14" })), new Date("2026-11-27T15:10:10Z"));
+    return { dir, a: a.batch, b: b.batch };
+  }
+
+  it("lists pending batches oldest first with their counts", async () => {
+    const { dir, a, b } = await twoBatches();
+    assert.deepEqual(await listPending(dir), [
+      { batch: a, comments: 2, pages: 2, received_at: "2026-11-27T14:32:05.120Z" },
+      { batch: b, comments: 1, pages: 1, received_at: "2026-11-27T15:10:10.000Z" },
+    ]);
+  });
+
+  it("lists nothing when the project has no feedback folder", async () => {
+    assert.deepEqual(await listPending(await tempProject()), []);
+  });
+
+  it("reads a batch with absolute image paths and its status", async () => {
+    const { dir, a } = await twoBatches();
+    const batch = await getBatch(dir, a);
+    assert.equal(batch.status, "pending");
+    assert.deepEqual(batch.pages[0].comments[0].page_content.screenshot, {
+      path: join(dir, ".feedbag/batches", a, "1-screenshot-r1.png"), width: 2880, height: 1800,
+    });
+    assert.equal(batch.resolution, undefined);
+  });
+
+  it("finds no batch for an unknown id or one that points outside the folder", async () => {
+    const { dir } = await twoBatches();
+    assert.equal(await getBatch(dir, "20261101-090000-aaaa"), null);
+    assert.equal(await getBatch(dir, "../../.claude"), null);
+    assert.deepEqual(await resolveBatch(dir, "../../.claude", "done", NOW), { error: "no_such_batch" });
+  });
+
+  it("resolves a batch once, keeps the first note, and stops listing it", async () => {
+    const { dir, a, b } = await twoBatches();
+    const at = new Date("2026-11-27T15:02:11.004Z");
+    assert.deepEqual(await resolveBatch(dir, a, "Done: 1. Not done: 2.", at), { result: "resolved" });
+    assert.deepEqual(await resolveBatch(dir, a, "Second try.", NOW), { error: "already_resolved", resolved_at: at.toISOString() });
+    const batch = await getBatch(dir, a);
+    assert.equal(batch.status, "resolved");
+    assert.deepEqual(batch.resolution, { format: "feedbag-resolution/1", resolved_at: at.toISOString(), written_by: "agent", note: "Done: 1. Not done: 2." });
+    assert.deepEqual((await listPending(dir)).map((x) => x.batch), [b]);
+  });
+
+  it("lets only one of two simultaneous resolves win", async () => {
+    const { dir, a } = await twoBatches();
+    const results = await Promise.all([resolveBatch(dir, a, "first", NOW), resolveBatch(dir, a, "second", NOW)]);
+    assert.equal(results.filter((r) => r.result === "resolved").length, 1);
+    assert.equal(results.filter((r) => r.error === "already_resolved").length, 1);
+  });
+});
+
+describe("startup cleanup", () => {
+  it("removes partial writes the service left behind, and nothing else", async () => {
+    const dir = await tempProject();
+    await initStore(dir);
+    const { batch } = await saveDraft(dir, await cleaned(sendBody()), NOW);
+    const root = join(dir, ".feedbag");
+    const folder = join(root, "batches", batch);
+    await mkdir(join(root, ".tmp", "20261127-150000-abcd"));
+    await writeFile(join(root, ".tmp", "res-0123456789abcdef.json"), "{}");
+    await mkdir(join(root, "batches", "20261127-150500-wxyz"));
+    await writeFile(join(folder, "1-screenshot-r2.png"), "partial");
+    await writeFile(join(folder, "batch.json.tmp"), "partial");
+    await writeFile(join(folder, "notes.txt"), "the developer's own file");
+
+    await initStore(dir);
+
+    assert.deepEqual(await readdir(join(root, ".tmp")), []);
+    assert.deepEqual((await readdir(join(root, "batches"))), [batch]);
+    assert.deepEqual((await readdir(folder)).sort(), ["1-closeup-r1.png", "1-screenshot-r1.png", "batch.json", "notes.txt"]);
+  });
+});
+
+describe("folder confinement", () => {
+  it("refuses a feedback folder that is a symlink", async () => {
+    const dir = await tempProject();
+    const elsewhere = await tempProject();
+    await symlink(elsewhere, join(dir, ".feedbag"));
+    const result = await initStore(dir);
+    assert.match(result.error, /\.feedbag is a symbolic link/);
+    await assert.rejects(access(join(elsewhere, ".gitignore")));
+    assert.deepEqual(await saveDraft(dir, await cleaned(sendBody()), NOW), { error: "cannot_write", reason: ".feedbag is a symbolic link" });
+  });
+
+  it("ignores a batch folder that is a symlink", async () => {
+    const dir = await tempProject();
+    await initStore(dir);
+    const { batch } = await saveDraft(dir, await cleaned(sendBody()), NOW);
+    await symlink(join(dir, ".feedbag/batches", batch), join(dir, ".feedbag/batches/20261127-160000-zzzz"));
+    assert.equal(await getBatch(dir, "20261127-160000-zzzz"), null);
+    assert.deepEqual(await resolveBatch(dir, "20261127-160000-zzzz", "x", NOW), { error: "no_such_batch" });
+    assert.deepEqual((await listPending(dir)).map((x) => x.batch), [batch]);
   });
 });
