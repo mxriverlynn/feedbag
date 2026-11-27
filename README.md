@@ -34,6 +34,13 @@ You need Node 22 or later, Google Chrome, and Claude Code or another agent that 
 3. Load `extension/` unpacked in Chrome, as above, to try the extension. There is no build step: Chrome loads the
    extension straight from `extension/`, and Node runs `service/` directly.
 
+## Project documentation
+
+- [How Feedbag works](docs/feedbag.md)
+- [Feature specification](docs/features/browser-visual-feedback/feature-specification.md)
+- [Implementation plan](docs/features/browser-visual-feedback/feature-implementation-plan.md)
+- [Coding standards](docs/coding-standards/)
+
 ## Architecture decisions
 
 - [Plain JavaScript in One Package, with One Shared Protocol Module](docs/adr/repo-plain-javascript-one-package.md)
