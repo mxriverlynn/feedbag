@@ -27,3 +27,9 @@ export function closeupBox(box, devicePixelRatio, image) {
   const pad = Math.round(CLOSEUP_PADDING_CSS_PX * devicePixelRatio);
   return clampEdges(box.x - pad, box.y - pad, box.x + box.width + pad, box.y + box.height + pad, image);
 }
+
+// Chrome does not always capture at the page's devicePixelRatio (headless Chrome captures at 1x), so the scale from
+// CSS pixels to screenshot pixels is read from the captured image itself.
+export function captureScale(image, viewport) {
+  return image.width / viewport.width;
+}

@@ -91,6 +91,23 @@ describe("sending the draft", () => {
     assert.equal((await loadDraft(storage)).state, "open");
   });
 
+  it("lets only one of two simultaneous sends take the lock", async () => {
+    const storage = memoryStorage();
+    await withComments(storage, 1);
+    const taken = await Promise.all([beginSending(storage), beginSending(storage)]);
+    assert.deepEqual(taken.sort(), [false, true]);
+  });
+
+  it("keeps both of two comments saved at the same moment", async () => {
+    const storage = memoryStorage();
+    const numbers = await Promise.all([
+      addComment(storage, { ...pick(), comment: "first" }),
+      addComment(storage, { ...pick(), comment: "second" }),
+    ]);
+    assert.deepEqual(numbers.sort(), [1, 2]);
+    assert.deepEqual((await loadDraft(storage)).comments.map((c) => c.comment).sort(), ["first", "second"]);
+  });
+
   it("reopens a draft that was sending when the extension stopped", async () => {
     const storage = memoryStorage();
     await withComments(storage, 1);

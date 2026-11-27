@@ -14,6 +14,13 @@ const ROUTES = new Set(["/v1/project", "/v1/batches"]);
 export function createFeedbagServer({ projectDir, configDir }) {
   const project = basename(projectDir);
   const nonces = new Map();
+  // Batches are written one at a time, so two arrivals of the same draft cannot both look new.
+  let writes = Promise.resolve();
+  const oneAtATime = (task) => {
+    const run = writes.then(task, task);
+    writes = run.catch(() => {});
+    return run;
+  };
 
   return http.createServer(async (req, res) => {
     try {
@@ -22,7 +29,7 @@ export function createFeedbagServer({ projectDir, configDir }) {
       const { code, nonce, body, tooLarge } = accepted;
       const reply = (status, value) => sendProven(res, { code, nonce, status, value });
       if (req.url === "/v1/project") return reply(200, { project });
-      return reply(...(await handleBatch({ project, projectDir, body, tooLarge })));
+      return reply(...(await oneAtATime(() => handleBatch({ project, projectDir, body, tooLarge }))));
     } catch {
       return reject(res);
     }

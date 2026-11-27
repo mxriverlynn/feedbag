@@ -3,6 +3,17 @@
 
 const imageKeys = (number) => [`img:${number}:screenshot`, `img:${number}:closeup`];
 
+// Storage calls are asynchronous, so every read-then-write of the draft runs one at a time for a given storage.
+// Without this, two quick clicks can both read "open" and both send, or both take the same comment number.
+const queues = new WeakMap();
+function queued(task) {
+  return (storage, ...rest) => {
+    const run = (queues.get(storage) ?? Promise.resolve()).then(() => task(storage, ...rest), () => task(storage, ...rest));
+    queues.set(storage, run.catch(() => {}));
+    return run;
+  };
+}
+
 export async function loadDraft(storage) {
   return (await storage.get("draft")).draft ?? null;
 }
@@ -17,7 +28,7 @@ async function openDraft(storage) {
   return draft;
 }
 
-export async function addComment(storage, c) {
+export const addComment = queued(async function addComment(storage, c) {
   const draft = await openDraft(storage);
   const number = draft.next_number;
   const [screenshotKey, closeupKey] = imageKeys(number);
@@ -40,27 +51,27 @@ export async function addComment(storage, c) {
     throw e;
   }
   return number;
-}
+});
 
-export async function editComment(storage, number, text) {
+export const editComment = queued(async function editComment(storage, number, text) {
   const draft = await openDraft(storage);
   const comment = draft.comments.find((c) => c.number === number);
   if (comment) comment.comment = text;
   await storage.set({ draft });
-}
+});
 
-export async function removeComment(storage, number) {
+export const removeComment = queued(async function removeComment(storage, number) {
   const draft = await openDraft(storage);
   draft.comments = draft.comments.filter((c) => c.number !== number);
   await storage.set({ draft });
   await storage.remove(imageKeys(number));
-}
+});
 
-export async function discardDraft(storage) {
+export const discardDraft = queued(async function discardDraft(storage) {
   const draft = await loadDraft(storage);
   const keys = (draft?.comments ?? []).flatMap((c) => imageKeys(c.number));
   await storage.remove(["draft", ...keys]);
-}
+});
 
 export const clearSentDraft = discardDraft;
 
@@ -74,20 +85,20 @@ export async function buildSendBody(storage) {
   return { format: "feedbag-send/1", draft: { id: draft.id, comments } };
 }
 
-async function setState(storage, from, to) {
+const setState = queued(async function setState(storage, from, to) {
   const draft = await loadDraft(storage);
   if (!draft || draft.state !== from) return false;
   draft.state = to;
   await storage.set({ draft });
   return true;
-}
+});
 
 export const beginSending = (storage) => setState(storage, "open", "sending");
 export const endSending = (storage) => setState(storage, "sending", "open");
 export const recoverAfterRestart = endSending;
 
-export async function renewDraftId(storage) {
+export const renewDraftId = queued(async function renewDraftId(storage) {
   const draft = await loadDraft(storage);
   draft.id = crypto.randomUUID();
   await storage.set({ draft });
-}
+});

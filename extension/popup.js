@@ -26,9 +26,10 @@ async function render() {
   const shots = await images(draft);
   const comments = draft?.comments ?? [];
   const sending = draft?.state === "sending";
-  app.replaceChildren(
+  app.replaceChildren(...[
     status.error && el("div", { className: "error" }, el("span", { textContent: status.error }), el("button", { textContent: "Dismiss", onclick: () => act("feedbag/dismiss-error") })),
     toast && el("div", { className: "toast", textContent: toast }),
+    status.message && status.message !== status.error && el("div", { className: "error" }, el("span", { textContent: status.message })),
     status.paired && status.project ? el("div", { className: "project", textContent: `Serving: ${status.project}` }) : pairing(status),
     el("div", { className: "row" }, el("button", {
       textContent: status.picking ? "Stop picking" : "Start picking",
@@ -43,7 +44,7 @@ async function render() {
         onclick: () => send(status.project),
       }),
     ) : el("p", { textContent: "No comments yet. Start picking, then click an element on the page." }),
-  );
+  ].filter((c) => c != null));
 }
 
 function pairing(status) {

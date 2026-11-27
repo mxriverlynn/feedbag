@@ -1,7 +1,7 @@
 // The extension's service worker. It alone talks to the feedback service, writes the draft, and holds the key.
 // The content script may only report picks; the comment form is an extension page reached by single-use token.
 import { cleanElementFields, cleanAddress } from "./lib/protocol.js";
-import { screenshotBox, closeupBox } from "./lib/geometry.js";
+import { screenshotBox, closeupBox, captureScale } from "./lib/geometry.js";
 import { loadDraft, nextNumber, addComment, editComment, removeComment, discardDraft, recoverAfterRestart } from "./lib/draft.js";
 import { pair, projectStatus, sendDraft } from "./lib/client.js";
 
@@ -69,7 +69,7 @@ async function capturePick(tab, pick) {
   const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
   const bitmap = await createImageBitmap(await (await fetch(dataUrl)).blob());
   const image = { width: bitmap.width, height: bitmap.height };
-  const dpr = pick.viewport.device_pixel_ratio;
+  const dpr = captureScale(image, pick.viewport);
   const { element_box, extends_past_window } = screenshotBox(pick.rect, dpr, image);
   const number = await nextNumber(local);
   const screenshot_png = await annotate(bitmap, element_box, number, dpr);
@@ -81,7 +81,7 @@ async function capturePick(tab, pick) {
       rect: pick.rect,
       created_at: new Date().toISOString(),
       url: cleanAddress(pick.url),
-      viewport: { width: pick.viewport.width, height: pick.viewport.height, device_pixel_ratio: dpr },
+      viewport: { width: pick.viewport.width, height: pick.viewport.height, device_pixel_ratio: pick.viewport.device_pixel_ratio },
       element_box,
       extends_past_window: extends_past_window || pick.extends_past_window,
       element: { ...cleanElementFields(pick.element), embedded_frame: Boolean(pick.element.embedded_frame) },

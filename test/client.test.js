@@ -68,6 +68,26 @@ describe("sending the draft", () => {
     assert.equal((await readdir(join(svc.projectDir, ".feedbag/batches"))).length, 1);
   });
 
+  it("sends only once when Send is clicked twice at the same moment", async () => {
+    const storage = await pairedExtension(svc);
+    await addOne(storage);
+    let batchPosts = 0;
+    // Hold both destination checks and release them together, the way a double-click lands.
+    let release;
+    const bothChecked = new Promise((r) => (release = r));
+    let waiting = 0;
+    const counting = async (url, init) => {
+      if (url.endsWith("/v1/batches")) batchPosts++;
+      const res = await svc.fetch(url, init);
+      if (url.endsWith("/v1/project") && ++waiting === 2) release();
+      if (url.endsWith("/v1/project")) await bothChecked;
+      return res;
+    };
+    const results = await Promise.all([sendDraft({ storage, fetch: counting }, svc.project), sendDraft({ storage, fetch: counting }, svc.project)]);
+    assert.equal(batchPosts, 1);
+    assert.deepEqual(results.map((r) => r.ok).sort(), [false, true]);
+  });
+
   it("treats a service that cannot prove itself as not paired, and keeps the draft open", async () => {
     const storage = await pairedExtension(svc);
     await addOne(storage);

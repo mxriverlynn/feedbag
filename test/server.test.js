@@ -123,6 +123,13 @@ describe("batch route", () => {
     assert.deepEqual(json(refused), { error: "already_resolved", message: "This feedback was already delivered and resolved. Send your changes as a new draft." });
   });
 
+  it("saves one batch when the same draft arrives twice at once", async () => {
+    const draft = sendBody({ id: "8c3f5d2b-6e7a-4f9b-a0c1-2d3e4f5a6b7c" });
+    const [a, b] = await Promise.all([send(draft), send(draft)]);
+    assert.deepEqual([json(a).result, json(b).result].sort(), ["saved", "unchanged"]);
+    assert.equal(json(a).batch, json(b).batch);
+  });
+
   it("answers an invalid draft with its reason", async () => {
     const res = await send(sendBody({ comments: [sendComment({ number: 3, comment: "" })] }));
     assert.equal(res.status, 400);
