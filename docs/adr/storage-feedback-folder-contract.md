@@ -33,7 +33,7 @@ it is complete, and whether it has been resolved.
    - Con: two separate processes write inside one folder, so the layout rules must be followed exactly by both.
    - Con: some races are narrowed rather than closed (see Consequences).
 2. **An agent-tool endpoint on the running service.**
-   - Pro: one process owns the folder, so replaces and resolves are serialized and the replace-versus-resolve race
+   - Pro: one process owns the folder, so replaces and resolves run one at a time and the replace-versus-resolve race
      disappears.
    - Pro: the agent always sees fresh state.
    - Con: the agent could do nothing while the service is stopped, which fails spec D12. This is the deciding driver.
@@ -56,7 +56,7 @@ stdio, started by `feedbag mcp <project-dir>` with the project folder named expl
 - It is **resolved** once `resolution.json` exists.
 
 A new batch is written into `.tmp/<id>/` and renamed into `batches/`, so it appears whole or not at all. A resolve writes
-a temp file and creates `resolution.json` with an exclusive link. The second of two simultaneous resolves fails with
+a temp file and creates `resolution.json` with an exclusive link (a link that fails if the name already exists). The second of two simultaneous resolves fails with
 "already exists", so the first wins without a lock. The service chooses every name. Every folder level is checked for
 symlinks before anything is written or deleted.
 

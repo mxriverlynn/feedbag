@@ -15,7 +15,7 @@ talking.
 
 Whether Chrome lets an extension reach a local port at all is also in question. Chrome's **Local Network Access** rule
 asks permission before web pages talk to local addresses. The claim that extensions are exempt comes from a single
-secondary source quoting Google's guide as saying they are "currently" allowed (research A20). Chrome 156 removed the
+secondary source. It quotes Google's guide as saying they are "currently" allowed (research A20). Chrome 156 removed the
 enterprise opt-out for that rule, so the policy is still moving.
 
 ## Decision Drivers
@@ -41,7 +41,7 @@ enterprise opt-out for that rule, so the policy is still moving.
    - Con: the code rebuilds checks Chrome would otherwise provide: timestamps, a replay cache, origin pinning.
 2. **Chrome native messaging.** Chrome launches a registered helper program and talks to it over standard input and
    output.
-   - Pro: no port to squat on, no pairing code, no clock skew, no replay cache. Chrome itself pins the allowed extension
+   - Pro: no port another program can take first, no pairing code, no clock skew, no replay cache. Chrome itself pins the allowed extension
      id. Most of option 1 exists to rebuild what this gives for free.
    - Pro: an official channel with no Local Network Access dependency, so it is less likely to break.
    - Con: a host manifest registered per operating system, and the extension id must stay fixed.
@@ -62,7 +62,7 @@ enterprise opt-out for that rule, so the policy is still moving.
 
 We will use **loopback HTTP on `127.0.0.1:47821` with mutual HMAC proofs**. Native messaging is safer and more likely to
 keep working, but it needs a per-OS installer and moves the service out of the project folder. That trade is not worth
-making until Chrome shows the direct route fails. If any of U0 checks 1 to 3 fail, this decision is reversed in favor of
+making until Chrome shows the direct route fails. If any of U0 checks 1 to 3 (the checks in `spike/README.md` that this decision waits on) fail, this decision is reversed in favor of
 native messaging, and `system-architect` re-plans the connection, as the plan's Specialist Handoffs section says.
 
 The service checks each request in a fixed order. It stops at the first failure and sends the same reply for every
@@ -108,7 +108,7 @@ itself is never sent. It is the HMAC key, so only signatures travel.
 **Neutral:**
 
 - The U0 run showed that a web page's own request to `127.0.0.1` still reaches the port; Chrome only hides the reply.
-  That is the threat the exact `Origin` check and the request MAC exist for.
+  That is the threat the exact `Origin` check and the request signature exist for.
 - If U0 check 4 shows the response header cannot be read, the proof moves into the response body. The rest of the
   decision stands.
 

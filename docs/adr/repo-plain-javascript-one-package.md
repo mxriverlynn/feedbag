@@ -56,7 +56,7 @@ We will use **plain JavaScript ES modules in one npm package**, with one `feedba
 shared by the service and the agent tools.
 
 TypeScript's advantage is real: it would catch field drift beyond what the tests reach. We concede that point and rely
-instead on the plan's worked examples, which are also the test fixtures. Every contract has a known-answer test or a
+instead on the plan's worked examples, which are also the test fixtures. Every contract has a known-answer test (a check against a value computed independently, here with `node:crypto`) or a
 fixture round trip. The decision is reopened when a drift bug gets past those tests that a type check would have
 caught.
 
@@ -65,8 +65,8 @@ caught.
 **Positive:**
 
 - The extension loads unpacked with no build, and `npm test` runs every test with `node:test` and no extra tooling.
-- Each contract has one implementation, so the extension, service, and agent tools agree by construction within one
-  checkout.
+- Each contract has one implementation, so the extension, service, and agent tools agree because they share that
+  implementation within one checkout.
 - One runtime dependency in total (the MCP SDK), which keeps the supply chain small.
 
 **Negative:**
@@ -75,7 +75,7 @@ caught.
   `form.js`, and `popup.js`, show up only at runtime.
 - `extension/lib/protocol.js` is effectively a public module for Node. Renaming or moving it, or adding a Chrome-only or
   Node-only API to it, breaks the other side, and only the tests catch it.
-- One shared checkout does not prevent skew between the running programs. The developer can run an older `feedbag`
+- One shared checkout does not prevent skew (mismatched versions) between the running programs. The developer can run an older `feedbag`
   binary against a newer extension. The only skew signals are the `v1` header prefix and the `/1` format strings, and a
   mismatched proof looks like "Not paired".
 - `PORT`, `HOST`, and `EXTENSION_ID` are constants in the shared module, so all three programs change them together.
