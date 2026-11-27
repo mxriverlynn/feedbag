@@ -110,6 +110,7 @@ function discard(count) {
 async function send(project) {
   toast = null;
   const result = await ask("feedbag/send", { project });
+  if (result.busy) return;
   toast = result.ok ? result.message : null;
   render();
 }

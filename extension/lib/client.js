@@ -65,7 +65,7 @@ export async function sendDraft({ storage, fetch }, expectedProject) {
   const bodyText = JSON.stringify(await buildSendBody(storage));
   const size = encoder.encode(bodyText).length;
   if (size > MAX_BODY_BYTES) return { ok: false, message: tooLargeMessage(size) };
-  if (!(await beginSending(storage))) return { ok: false, message: "This draft is already sending." };
+  if (!(await beginSending(storage))) return { ok: false, busy: true, message: "This draft is already sending." };
   const reply = await provenPost(fetch, key, "/v1/batches", bodyText);
   await endSending(storage);
   if (reply.kind === "proven" && reply.status === 200) {

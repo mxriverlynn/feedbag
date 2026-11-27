@@ -241,7 +241,8 @@ async function handle(msg, sender) {
       if (result.ok) {
         for (const tabId of pickingTabs) await tellTab(tabId, { type: "feedbag/clear-markers" });
         await local.remove("popup_error");
-      } else {
+      } else if (!result.busy) {
+        // A second click while the first send is in flight is not an error worth keeping on screen.
         await setError(result.message);
       }
       await updateBadge();

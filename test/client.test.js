@@ -86,6 +86,7 @@ describe("sending the draft", () => {
     const results = await Promise.all([sendDraft({ storage, fetch: counting }, svc.project), sendDraft({ storage, fetch: counting }, svc.project)]);
     assert.equal(batchPosts, 1);
     assert.deepEqual(results.map((r) => r.ok).sort(), [false, true]);
+    assert.deepEqual(results.find((r) => !r.ok), { ok: false, busy: true, message: "This draft is already sending." });
   });
 
   it("treats a service that cannot prove itself as not paired, and keeps the draft open", async () => {

@@ -1,0 +1,7 @@
+{
+  "name": "feedbag-browser-run",
+  "private": true,
+  "type": "module",
+  "description": "Throwaway driver that runs the U0 checks and the manual run-through in Chrome for Testing.",
+  "devDependencies": { "puppeteer-core": "25.19.0" }
+}

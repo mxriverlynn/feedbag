@@ -1,0 +1,205 @@
+// One-off end-to-end run of the real Feedbag extension, service, and agent tools in Chrome for Testing.
+import puppeteer from "puppeteer-core";
+import http from "node:http";
+import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Client } from "../../node_modules/@modelcontextprotocol/sdk/dist/esm/client/index.js";
+import { StdioClientTransport } from "../../node_modules/@modelcontextprotocol/sdk/dist/esm/client/stdio.js";
+
+// Usage: node spike/browser-run/run.mjs <path to Chrome for Testing> <repo root>
+const [chromePath, repo] = process.argv.slice(2);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const log = (k, v) => console.log(`${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`);
+
+const project = realpathSync(mkdtempSync(join(tmpdir(), "shop-frontend-")));
+const config = mkdtempSync(join(tmpdir(), "feedbag-config-"));
+const service = spawn("node", [join(repo, "service/cli.js"), "start"], { cwd: project, env: { ...process.env, XDG_CONFIG_HOME: config } });
+let serviceOut = "";
+service.stdout.on("data", (d) => (serviceOut += d));
+service.stderr.on("data", (d) => (serviceOut += d));
+
+const fixture = readFileSync(join(repo, "test/fixtures/page/index.html"));
+const site = http.createServer((req, res) => { res.writeHead(200, { "Content-Type": "text/html" }); res.end(fixture); }).listen(5173, "127.0.0.1");
+
+const browser = await puppeteer.launch({
+  executablePath: chromePath, headless: "new", userDataDir: mkdtempSync(join(tmpdir(), "e2e-profile-")),
+  enableExtensions: [join(repo, "extension")], defaultViewport: { width: 1280, height: 800, deviceScaleFactor: 2 },
+});
+
+async function openPopup(page) {
+  const [ext] = (await browser.extensions()).values();
+  await page.triggerExtensionAction(ext);
+  const target = await browser.waitForTarget((t) => t.url().endsWith("/popup.html"), { timeout: 5000 });
+  const popup = await target.asPage();
+  await popup.waitForFunction(() => !document.getElementById("app").textContent.includes("Loading"));
+  return popup;
+}
+const popupText = (popup) => popup.evaluate(() => document.getElementById("app").innerText);
+
+try {
+  await sleep(800);
+  const code = serviceOut.match(/Pairing code: (\S+)/)?.[1];
+  log("service startup", serviceOut.split("\n")[0]);
+  log("pairing code printed", Boolean(code));
+
+  const page = await browser.newPage();
+  await page.goto("http://localhost:5173/checkout?token=abc#step2");
+  page.on("dialog", async (d) => { log("page dialog (should never appear)", d.message()); await d.dismiss(); });
+
+  // Pair through the popup.
+  let popup = await openPopup(page);
+  await popup.type("input", code);
+  await popup.click("button");
+  await popup.waitForFunction(() => document.body.innerText.includes("Paired with"), { timeout: 5000 });
+  log("after pairing", (await popupText(popup)).split("\n").slice(0, 3).join(" | "));
+
+  // Start picking from the popup, then pick the Place order button with real mouse input.
+  await popup.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent === "Start picking").click());
+  await sleep(500);
+  await popup.close().catch(() => {});
+  const box = await page.$eval("button.btn-primary", (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await sleep(150);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  log("page URL after clicking Place order", page.url());
+
+  // Type into the framed comment form and save.
+  const formFrame = await (async () => {
+    for (let i = 0; i < 50; i++) {
+      const f = page.frames().find((fr) => fr.url().includes("/form.html"));
+      if (f) return f;
+      await sleep(100);
+    }
+    return null;
+  })();
+  log("comment form frame opened", Boolean(formFrame));
+  await formFrame.waitForSelector("textarea");
+  await formFrame.type("textarea", "Make this button's text larger.");
+  await formFrame.click("#save");
+  await sleep(800);
+  log("form closed after save", !page.frames().some((fr) => fr.url().includes("/form.html")));
+
+  // A link must not navigate when picked; an empty comment cannot be saved.
+  const link = await page.$eval("#away-link", (el) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await page.mouse.move(link.x, link.y); await sleep(150); await page.mouse.click(link.x, link.y);
+  const linkFrame = await (async () => { for (let i = 0; i < 50; i++) { const f = page.frames().find((fr) => fr.url().includes("/form.html")); if (f) return f; await sleep(100); } return null; })();
+  log("page URL after picking the link", page.url());
+  await linkFrame.waitForSelector("textarea");
+  await linkFrame.click("#save");
+  log("empty comment message", await linkFrame.$eval("#error", (e) => e.textContent));
+  // Reload the page while the form holds text: the comment must be kept.
+  await linkFrame.type("textarea", "Typed before a reload.");
+  await sleep(300);
+  await page.reload();
+  await sleep(800);
+
+  // Pick the hidden-field form container too, to check redaction. Picking must be restarted after a reload.
+  popup = await openPopup(page);
+  log("popup after reload", (await popupText(popup)).split("\n").filter((l) => /Typed before|Start picking|Stop picking/.test(l)).join(" | "));
+  await popup.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent === "Start picking").click());
+  await sleep(500);
+  await popup.close().catch(() => {});
+  const formBox = await page.$eval("#checkout-form", (el) => { const r = el.getBoundingClientRect(); return { x: r.x + 5, y: r.y + 5 }; });
+  await page.mouse.move(formBox.x, formBox.y);
+  await sleep(150);
+  await page.mouse.click(formBox.x, formBox.y);
+  const frame2 = await (async () => { for (let i = 0; i < 50; i++) { const f = page.frames().find((fr) => fr.url().includes("/form.html")); if (f) return f; await sleep(100); } return null; })();
+  await frame2.waitForSelector("textarea");
+  await frame2.type("textarea", "Tighten the spacing in this form.");
+  await frame2.click("#save");
+  await sleep(800);
+
+  // More picks: an invisible layer (press Down), the embedded frame, a hover-only menu item, and a tall element.
+  async function pickAt(x, y, text, keys = []) {
+    await sleep(1200); await page.mouse.move(x, y, { steps: 12 }); await sleep(150);
+    for (const k of keys) { await page.keyboard.press(k); await sleep(80); }
+    await page.mouse.click(x, y);
+    let f = null;
+    for (let i = 0; i < 50 && !f; i++) { f = page.frames().find((fr) => fr.url().includes("/form.html")); if (!f) await sleep(100); }
+    if (!f) { log("no form opened for", text); return; } await f.waitForSelector("textarea"); await f.type("textarea", text); await f.click("#save"); await sleep(1500);
+  }
+  const shield = await page.$eval(".overlay-wrap", (el) => { const r = el.getBoundingClientRect(); return { x: r.x + 10, y: r.y + r.height / 2 }; });
+  await pickAt(shield.x, shield.y, "Under the layer.", ["ArrowDown"]);
+  const frameBox = await page.$eval("iframe", (el) => { const r = el.getBoundingClientRect(); return { x: r.x + 20, y: r.y + 20 }; });
+  await pickAt(frameBox.x, frameBox.y, "The embedded frame.");
+  const menu = await page.$eval(".menu", (el) => { const r = el.getBoundingClientRect(); return { x: r.x + 5, y: r.y + 5 }; });
+  await page.mouse.move(menu.x, menu.y); await sleep(150);
+  const item = await page.$eval(".menu li:last-child", (el) => { const r = el.getBoundingClientRect(); return { x: r.x + 5, y: r.y + r.height / 2, visible: r.height > 0 }; });
+  await pickAt(item.x, item.y, "The sign out item.");
+  await page.evaluate(() => window.scrollTo(0, document.querySelector(".tall").offsetTop - 100));
+  await sleep(200);
+  await pickAt(300, 400, "The tall block.");
+
+  // Send from the popup.
+  popup = await openPopup(page);
+  const before = await popupText(popup);
+  log("popup before send", before.split("\n").filter((l) => /Serving|Send|^\d$|http/.test(l)).join(" | "));
+  await popup.evaluate(() => { const b = [...document.querySelectorAll("button")].find((x) => x.textContent.startsWith("Send ")); b.click(); b.click(); });
+  await popup.waitForFunction(() => /Sent \d+ comment/.test(document.body.innerText) || document.querySelector(".error"), { timeout: 10000 });
+  log("popup after send", (await popupText(popup)).split("\n").slice(0, 3).join(" | "));
+
+  // Inspect what landed on disk.
+  const batches = readdirSync(join(project, ".feedbag/batches"));
+  log("batches on disk", batches);
+  const folder = join(project, ".feedbag/batches", batches[0]);
+  const batch = JSON.parse(readFileSync(join(folder, "batch.json"), "utf8"));
+  log("files", readdirSync(folder).sort());
+  log("page address stored", batch.pages.map((p) => p.page_content.url));
+  const first = batch.pages[0].comments[0];
+  log("comment 1", { comment: first.comment, selector: first.page_content.selector, box: first.element_box, expected_box_x2: { x: Math.round(box.x * 2), y: Math.round(box.y * 2) }, screenshot: first.page_content.screenshot, closeup: first.page_content.closeup });
+  const second = batch.pages[0].comments[2];
+  log("comment 3 html redaction", (second.page_content.html_excerpt.match(/value="[^"]*"/g) ?? []).join(" "));
+  const all = batch.pages.flatMap((p) => p.comments);
+  const by = (t) => all.find((c) => c.comment === t);
+  log("invisible layer pick (expect span text)", { tag: by("Under the layer.").page_content.tag, text: by("Under the layer.").page_content.text });
+  log("embedded frame pick", { tag: by("The embedded frame.").page_content.tag, embedded_frame: by("The embedded frame.").page_content.embedded_frame });
+  log("hover menu pick", { tag: by("The sign out item.").page_content.tag, text: by("The sign out item.").page_content.text });
+  log("tall block pick", { extends_past_window: by("The tall block.").extends_past_window, box: by("The tall block.").element_box });
+
+  // Is the outline drawn on the button? Sample the pixel just left of the element box.
+  const shot = readFileSync(join(folder, "1-screenshot-r1.png")).toString("base64");
+  const probe = await browser.newPage();
+  const px = await probe.evaluate(async (b64, b) => {
+    const img = new Image(); img.src = `data:image/png;base64,${b64}`; await img.decode();
+    const c = new OffscreenCanvas(img.width, img.height); const ctx = c.getContext("2d"); ctx.drawImage(img, 0, 0);
+    const at = (x, y) => Array.from(ctx.getImageData(x, y, 1, 1).data.slice(0, 3));
+    return { leftEdge: at(b.x - 1, b.y + Math.floor(b.height / 2)), inside: at(b.x + 4, b.y + Math.floor(b.height / 2)) };
+  }, shot, first.element_box);
+  await probe.close();
+  log("outline pixel just outside the box (expect ~[229,0,122])", px.leftEdge);
+  log("pixel inside the box (expect the button's blue, ~[36,86,211])", px.inside);
+
+  // The agent side, through the real feedbag mcp command.
+  const agent = new Client({ name: "e2e", version: "1" });
+  await agent.connect(new StdioClientTransport({ command: "node", args: [join(repo, "service/cli.js"), "mcp", project] }));
+  log("list_pending", (await agent.callTool({ name: "list_pending", arguments: {} })).content[0].text);
+  const got = (await agent.callTool({ name: "get_batch", arguments: { batch: batches[0] } })).content[0].text;
+  const parsed = JSON.parse(got.split("\n").slice(2).join("\n"));
+  log("get_batch screenshot path exists", readdirSync(folder).includes(parsed.pages[0].comments[0].page_content.screenshot.path.split("/").at(-1)));
+  log("resolve_batch", (await agent.callTool({ name: "resolve_batch", arguments: { batch: batches[0], note: "Done: 1, 2." } })).content[0].text);
+  log("list_pending after resolve", (await agent.callTool({ name: "list_pending", arguments: {} })).content[0].text);
+  await agent.close();
+
+  // A replaced pairing code: the popup must say Not paired.
+  spawn("node", [join(repo, "service/cli.js"), "new-code"], { env: { ...process.env, XDG_CONFIG_HOME: config } });
+  await sleep(800);
+  popup = await openPopup(page);
+  log("popup after new-code", (await popupText(popup)).split("\n").slice(0, 2).join(" | "));
+  await popup.close().catch(() => {});
+
+  // No service running.
+  service.kill("SIGINT");
+  await sleep(500);
+  popup = await openPopup(page);
+  log("popup with no service", (await popupText(popup)).split("\n").slice(0, 2).join(" | "));
+} catch (e) {
+  log("E2E ERROR", e.stack);
+  log("service output", serviceOut);
+} finally {
+  await browser.close();
+  site.close();
+  service.kill("SIGINT");
+  console.log("project:", project);
+}

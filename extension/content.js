@@ -14,6 +14,7 @@
       .label { position: fixed; pointer-events: none; background: #e5007a; color: #fff; font: 12px system-ui, sans-serif; padding: 2px 6px; border-radius: 3px; z-index: 2147483647; display: none; white-space: nowrap; }
       .marker { position: fixed; pointer-events: none; width: 22px; height: 22px; border-radius: 50%; background: #e5007a; color: #fff; font: bold 12px/22px system-ui, sans-serif; text-align: center; z-index: 2147483646; }
       .notice { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); background: #222; color: #fff; font: 13px system-ui, sans-serif; padding: 8px 12px; border-radius: 6px; z-index: 2147483647; }
+      .frame-catcher { position: fixed; background: rgba(255, 255, 255, 0.004); z-index: 2147483645; cursor: crosshair; }
       iframe { position: fixed; width: 340px; height: 170px; border: 1px solid #ccc; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.25); background: #fff; z-index: 2147483647; }
     </style>
     <div class="outline"></div><div class="label"></div><div class="markers"></div>`;
@@ -27,6 +28,7 @@
   let pointer = null;
   const childTrail = [];
   let form = null;
+  let catcher = null;
 
   const isOurs = (el) => el === host;
 
@@ -50,11 +52,54 @@
     Object.assign(label.style, { display: "block", left: `${Math.max(0, r.left)}px`, top: `${Math.max(0, r.top - 22)}px` });
   }
 
+  // Once a frame from another site has loaded, pointer events over it go to that frame's own document, and the page
+  // never sees them. (Chrome also ignores a fully transparent layer when routing those events, hence the faint
+  // background on the catcher.) While picking, each frame gets a transparent catcher on top, so hovering and clicking it picks the
+  // frame as a whole. The catchers cover only the frames, so hover still reaches the rest of the page.
+  const catchers = new Map();
+  const isFrame = (el) => el?.tagName === "IFRAME" || el?.tagName === "FRAME";
+
+  function placeCatchers() {
+    for (const frameEl of document.querySelectorAll("iframe, frame")) {
+      let c = catchers.get(frameEl);
+      if (!c) {
+        c = document.createElement("div");
+        c.className = "frame-catcher";
+        c.addEventListener("mousemove", (e) => {
+          if (!e.isTrusted || form) return;
+          pointer = { x: e.clientX, y: e.clientY };
+          if (target !== frameEl && !childTrail.length) {
+            target = pointerTarget = frameEl;
+            drawTarget();
+          }
+        });
+        c.addEventListener("click", (e) => {
+          if (!e.isTrusted || !picking || form) return;
+          e.preventDefault();
+          e.stopPropagation();
+          if (target) pick(target);
+        });
+        catchers.set(frameEl, c);
+        root.append(c);
+      }
+      const r = frameEl.getBoundingClientRect();
+      Object.assign(c.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    }
+  }
+
+  function removeCatchers() {
+    for (const c of catchers.values()) c.remove();
+    catchers.clear();
+  }
+
+  const refreshCatchers = () => requestAnimationFrame(() => picking && placeCatchers());
+
   function onMove(e) {
     if (!picking || !e.isTrusted || form) return;
     pointer = { x: e.clientX, y: e.clientY };
     const el = document.elementFromPoint(e.clientX, e.clientY);
-    if (!el || isOurs(el) || el === pointerTarget) return;
+    // The whole page is never a useful target.
+    if (!el || isOurs(el) || el === pointerTarget || el === document.documentElement || el === document.body) return;
     if (target && target.contains(el) && pointerTarget && target !== pointerTarget) return; // the selection holds until the pointer leaves it
     pointerTarget = el;
     target = el;
@@ -189,6 +234,9 @@
       drawTarget();
     }
     addEventListener("mousemove", onMove, true);
+    placeCatchers();
+    addEventListener("scroll", refreshCatchers, true);
+    addEventListener("resize", refreshCatchers);
     for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "auxclick", "dblclick", "contextmenu"]) addEventListener(type, swallow, true);
     addEventListener("click", onClick, true);
     addEventListener("keydown", onKey, true);
@@ -198,6 +246,9 @@
     picking = false;
     target = pointerTarget = null;
     removeEventListener("mousemove", onMove, true);
+    removeEventListener("scroll", refreshCatchers, true);
+    removeEventListener("resize", refreshCatchers);
+    removeCatchers();
     for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "auxclick", "dblclick", "contextmenu"]) removeEventListener(type, swallow, true);
     removeEventListener("click", onClick, true);
     removeEventListener("keydown", onKey, true);
